@@ -1,0 +1,4684 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kaptan (Alfa 0.1) — OsTc Studios</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    body {
+      background: #0a192f;
+      color: #f8fafc;
+      font-family: "Courier New", Courier, monospace;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 4px;
+      touch-action: none;
+    }
+
+    /* 9:16 Dikey Oyun Kabuğu (450x800 mantığı, mobil ekrana ölçeklenir) */
+    .shell {
+      position: relative;
+      width: min(98vw, calc(98dvh * 450 / 800), 450px);
+      height: min(98dvh, calc(98vw * 800 / 450), 800px);
+      background: #0e2440;
+      border: 3px solid #3b6ea5;
+      box-shadow: 0 0 0 3px #071324, 0 18px 40px rgba(0, 0, 0, 0.72);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    /* Klasik Üst HUD */
+    .hud {
+      background: #102a4a;
+      border-bottom: 3px solid #2b5485;
+      padding: 5px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      flex-wrap: nowrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .hearts-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: #17375e;
+      border: 2px solid #35669c;
+      padding: 2px 4px;
+      height: 22px;
+    }
+
+    .heart-px {
+      width: 15px;
+      height: 15px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: #17375e;
+      border: 2px solid #35669c;
+      padding: 2px 4px;
+      font-size: clamp(9.5px, 2.2vw, 11px);
+      font-weight: bold;
+      white-space: nowrap;
+      line-height: 1.1;
+      color: #f1f5f9;
+    }
+
+    .fury-badge {
+      display: none;
+      background: #991b1b;
+      border: 2px solid #f87171;
+      color: #fef08a;
+      padding: 2px 4px;
+      font-size: clamp(9px, 2vw, 10px);
+      font-weight: bold;
+      white-space: nowrap;
+      animation: furyPulse 0.7s infinite alternate;
+    }
+
+    .fury-badge.active {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    @keyframes furyPulse {
+      from { background: #991b1b; border-color: #f87171; }
+      to { background: #dc2626; border-color: #fde047; }
+    }
+
+    .hud-btn {
+      background: #1d4ed8;
+      color: #fff;
+      border: 2px solid #60a5fa;
+      padding: 2px 5px;
+      font-family: inherit;
+      font-size: clamp(10px, 2.2vw, 11px);
+      font-weight: bold;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .hud-btn:hover { background: #2563eb; }
+    .hud-btn.shop { background: #b45309; border-color: #fbbf24; }
+    .hud-btn.warn { background: #b91c1c; border-color: #f87171; }
+    .hud-btn.gear { background: #334155; border-color: #94a3b8; }
+
+    /* Oyun Alanı */
+    .stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      background: #0284c7;
+      touch-action: none;
+    }
+
+    canvas#gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+    }
+
+    /* Alt Dokunmatik Kontroller + Hızlı Eşya Çubuğu */
+    .controls-layer {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 12;
+      touch-action: none;
+    }
+
+    .dpad-big {
+      display: grid;
+      grid-template-columns: repeat(3, clamp(46px, 12vw, 56px));
+      grid-template-rows: repeat(2, clamp(46px, 12vw, 56px));
+      gap: 5px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .dpad-btn {
+      background: rgba(15, 37, 68, 0.68);
+      border: 2px solid rgba(224, 242, 254, 0.78);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 20px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .dpad-btn.active,
+    .dpad-btn:active {
+      background: rgba(56, 189, 248, 0.88);
+      border-color: #ffffff;
+      transform: scale(0.94);
+    }
+
+    .joystick-zone {
+      display: none;
+      position: relative;
+      width: 122px;
+      height: 122px;
+      border-radius: 50%;
+      background: rgba(15, 37, 68, 0.56);
+      border: 3px solid rgba(186, 230, 253, 0.72);
+      pointer-events: auto;
+      touch-action: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .joystick-zone.active-mode { display: flex; }
+    .dpad-big.hidden-mode { display: none; }
+
+    .joystick-knob {
+      position: absolute;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.85);
+      border: 3px solid #ffffff;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .right-controls {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .quick-items {
+      display: grid;
+      grid-template-columns: repeat(3, 36px);
+      gap: 4px;
+      pointer-events: auto;
+    }
+
+    .qitem-btn {
+      width: 36px;
+      height: 32px;
+      background: rgba(15, 37, 68, 0.82);
+      border: 2px solid #60a5fa;
+      color: #fff;
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: bold;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      line-height: 1;
+      touch-action: none;
+    }
+
+    .qitem-btn.empty {
+      opacity: 0.42;
+      border-color: #475569;
+    }
+
+    .qitem-btn.armed {
+      border-color: #fde047;
+      background: rgba(29, 78, 216, 0.9);
+    }
+
+    .qitem-btn:active { transform: scale(0.92); }
+
+    .bomb-btn {
+      pointer-events: auto;
+      min-width: 112px;
+      height: 56px;
+      padding: 0 10px;
+      background: rgba(14, 116, 144, 0.88);
+      border: 3px solid #bae6fd;
+      color: #fff;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: bold;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .bomb-btn.empty {
+      opacity: 0.48;
+      background: rgba(30, 41, 59, 0.78);
+      border-color: #64748b;
+    }
+
+    .bomb-btn:active { transform: scale(0.95); }
+
+    /* Overlayler ve Giriş Ekranı */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 22, 42, 0.9);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 30;
+      text-align: center;
+    }
+
+    .overlay.open { display: flex; }
+
+    .title-screen {
+      background: linear-gradient(180deg, #0c356a 0%, #071b36 100%);
+      justify-content: space-between;
+      padding: 14px 16px 14px;
+    }
+
+    .title-top-bar {
+      width: 100%;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Sol Üst İsim Girişi Kutusu */
+    .name-box {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      background: #102a4a;
+      border: 2px solid #60a5fa;
+      padding: 4px 6px;
+      text-align: left;
+    }
+
+    .name-box label {
+      font-size: 9px;
+      color: #93c5fd;
+      font-weight: bold;
+    }
+
+    .name-input {
+      width: 112px;
+      background: #071324;
+      border: 1px solid #38bdf8;
+      color: #fde047;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: bold;
+      padding: 2px 4px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .net-pill {
+      font-size: 10px;
+      font-weight: bold;
+      background: #102a4a;
+      border: 2px solid #38bdf8;
+      color: #bae6fd;
+      padding: 4px 7px;
+      cursor: pointer;
+    }
+
+    .studio-top {
+      font-size: 14px;
+      font-weight: bold;
+      letter-spacing: 3px;
+      color: #7dd3fc;
+      text-transform: uppercase;
+      border-bottom: 2px solid #2b5485;
+      padding-bottom: 4px;
+      display: inline-block;
+    }
+
+    .game-title {
+      margin-top: 6px;
+      font-size: 42px;
+      font-weight: bold;
+      color: #fde047;
+      letter-spacing: 4px;
+      text-shadow: 4px 4px 0 #1e3a8a, 6px 6px 0 #071324;
+      text-transform: uppercase;
+    }
+
+    .title-trophy-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 4px;
+      padding: 3px 10px;
+      background: #17375e;
+      border: 2px solid #fde047;
+      font-size: 12px;
+      font-weight: bold;
+      color: #fde047;
+    }
+
+    .title-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-top: 4px;
+    }
+
+    .title-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      max-width: 280px;
+    }
+
+    .btn-start {
+      width: 100%;
+      background: #16a34a;
+      color: #fff;
+      border: 3px solid #4ade80;
+      padding: 10px 16px;
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #064e3b;
+      text-transform: uppercase;
+    }
+
+    .btn-start:hover { background: #15803d; }
+    .btn-start:active { transform: translateY(2px); box-shadow: 0 2px 0 #064e3b; }
+
+    .btn-grid-2 {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .btn-sec {
+      width: 100%;
+      background: #17375e;
+      color: #f8fafc;
+      border: 2px solid #60a5fa;
+      padding: 7px 6px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .btn-sec:hover { background: #1e4678; }
+
+    .alpha-footer {
+      font-size: 11px;
+      font-weight: bold;
+      color: #cbd5e1;
+      border: 1px solid #35669c;
+      padding: 3px 10px;
+      background: rgba(12, 31, 56, 0.8);
+      letter-spacing: 1px;
+    }
+
+    /* Modallar */
+    .modal-box {
+      width: 100%;
+      max-width: 375px;
+      max-height: 92%;
+      overflow-y: auto;
+      background: #102a4a;
+      border: 3px solid #4b83bf;
+      box-shadow: 0 8px 0 #071324;
+      padding: 13px;
+      text-align: center;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: bold;
+      color: #fde047;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+
+    .modal-text {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.45;
+      margin-bottom: 10px;
+    }
+
+    .setting-row {
+      background: #17375e;
+      border: 2px solid #35669c;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      text-align: left;
+      font-size: 12px;
+    }
+
+    .setting-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: bold;
+      margin-bottom: 5px;
+    }
+
+    .ctrl-choice-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .ctrl-choice {
+      flex: 1;
+      padding: 6px 5px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+      border: 2px solid #475569;
+      background: #1e293b;
+      color: #cbd5e1;
+    }
+
+    .ctrl-choice.active {
+      border-color: #fde047;
+      background: #1d4ed8;
+      color: #ffffff;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+
+    .text-field {
+      width: 100%;
+      background: #071324;
+      border: 2px solid #38bdf8;
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 11px;
+      padding: 5px 6px;
+      margin-top: 4px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .scroll-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 295px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+    }
+
+    .list-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #17375e;
+      border: 2px solid #35669c;
+      padding: 6px 8px;
+      text-align: left;
+    }
+
+    .list-card.selected {
+      border-color: #fde047;
+      background: #1e4678;
+    }
+
+    .mode-card-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .mode-btn {
+      background: #0f766e;
+      border: 2px solid #2dd4bf;
+      color: #fff;
+      padding: 7px 6px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .mode-btn:hover { background: #115e59; border-color: #fde047; }
+
+    .free-diff-row {
+      display: flex;
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+
+    .free-diff-btn {
+      flex: 1;
+      background: #1e3a8a;
+      border: 2px solid #60a5fa;
+      color: #fff;
+      padding: 6px 4px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .free-diff-btn:hover { background: #2563eb; border-color: #fde047; }
+
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      max-height: 200px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+    }
+
+    .lvl-card {
+      background: #17375e;
+      border: 2px solid #60a5fa;
+      color: #ffffff;
+      padding: 7px 4px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .lvl-card:hover:not(:disabled) {
+      background: #1d4ed8;
+      border-color: #fde047;
+    }
+
+    .lvl-card.current { border-color: #fde047; background: #1e4678; }
+    .lvl-card.locked { background: #0f172a; border-color: #334155; color: #64748b; cursor: not-allowed; }
+
+    .mini-sprite {
+      width: 34px;
+      height: 34px;
+      background: #0c4a6e;
+      border: 2px solid #38bdf8;
+      image-rendering: pixelated;
+      flex-shrink: 0;
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: bold;
+      cursor: pointer;
+      border: 2px solid #4ade80;
+      background: #16a34a;
+      color: #fff;
+    }
+
+    .btn-sm.sec { background: #334155; border-color: #64748b; }
+    .btn-sm.warn { background: #b91c1c; border-color: #f87171; }
+    .btn-sm.buy { background: #b45309; border-color: #fbbf24; font-size: 10px; padding: 5px 8px; }
+    .btn-sm.sel { background: #1d4ed8; border-color: #60a5fa; font-size: 11px; padding: 5px 9px; }
+
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .record-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      margin: 4px 0 8px;
+      font-weight: bold;
+      font-size: 12.5px;
+      border: 2px solid #fde047;
+      background: #17375e;
+      color: #fde047;
+    }
+
+    .record-badge.new-rec {
+      background: #166534;
+      border-color: #4ade80;
+      color: #fef08a;
+    }
+
+    .trophy-result-box {
+      background: #17375e;
+      border: 2px solid #fde047;
+      color: #fde047;
+      padding: 5px 10px;
+      font-size: 12.5px;
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+
+    .death-reason-box {
+      background: #450a0a;
+      border: 2px solid #f87171;
+      color: #fecaca;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
+    .league-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      background: #17375e;
+      border: 1px solid #35669c;
+      font-size: 11px;
+    }
+
+    .league-row.me {
+      border: 2px solid #22c55e;
+      background: #14423b;
+    }
+
+    .error-box {
+      display: none;
+      position: absolute;
+      bottom: 6px;
+      left: 6px;
+      right: 6px;
+      background: rgba(127, 29, 29, 0.94);
+      border: 2px solid #f87171;
+      color: #fee2e2;
+      font-size: 10px;
+      padding: 5px 8px;
+      z-index: 99;
+      text-align: left;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="shell">
+    <!-- Üst HUD (Piksel Kalp Can Barı + Bomba + Kiraz + Kağıt + Öfkeli + Seviye/Sıra) -->
+    <header class="hud">
+      <div class="hud-row">
+        <div class="hud-group">
+          <div class="hearts-bar" id="uiHeartsBar" title="Can (3/3)">
+            <canvas class="heart-px" width="16" height="16"></canvas>
+            <canvas class="heart-px" width="16" height="16"></canvas>
+            <canvas class="heart-px" width="16" height="16"></canvas>
+          </div>
+          <div class="pill" title="Toplanan Bomba">💣<span id="uiBombs">0</span></div>
+          <div class="pill" title="Kiraz">🍒<span id="uiCherries">0</span></div>
+          <div class="pill" title="Bölüm Kağıdı (4/4)">📄<span id="uiPapers">0/4</span></div>
+        </div>
+        <div class="hud-group">
+          <div class="fury-badge" id="uiFuryBadge">🔥ÖFKELİ</div>
+          <div class="pill" id="uiModeBadge" title="Seviye ve Sıralama">Sv.1 • 1/5</div>
+        </div>
+      </div>
+      <div class="hud-row">
+        <div class="pill" id="uiLevelTitle" style="color:#fde047;">Sv.1: Klasik Kulvar</div>
+        <div class="hud-group">
+          <div class="pill" title="Kupa" style="color:#fde047;">🏆<span id="uiTrophies">0</span></div>
+          <button class="hud-btn shop" id="btnHudShop" title="Kiraz Dükkanı">🛒</button>
+          <button class="hud-btn" id="btnWardrobe" title="Kostüm Dolabı">👕</button>
+          <button class="hud-btn gear" id="btnHudSettings" title="Ayarlar">⚙️</button>
+          <button class="hud-btn warn" id="btnHudRestart" title="Mevcut Seviyeyi Yeniden Başlat">↻</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Oyun Tuvali ve Ekranlar -->
+    <div class="stage">
+      <canvas id="gameCanvas" width="450" height="800"></canvas>
+
+      <!-- Mobil Kontroller + Envanter Hızlı Kullanım + Bomba -->
+      <div class="controls-layer">
+        <div class="dpad-big" id="dpadBig">
+          <div></div>
+          <button class="dpad-btn" data-key="w" aria-label="İleri">▲</button>
+          <div></div>
+          <button class="dpad-btn" data-key="a" aria-label="Sol">◀</button>
+          <button class="dpad-btn" data-key="s" aria-label="Geri">▼</button>
+          <button class="dpad-btn" data-key="d" aria-label="Sağ">▶</button>
+        </div>
+
+        <div class="joystick-zone" id="joystickZone">
+          <div class="joystick-knob" id="joystickKnob"></div>
+        </div>
+
+        <div class="right-controls">
+          <div class="quick-items" id="quickItemsBar">
+            <button class="qitem-btn empty" data-item="timeFreeze" title="⏱️ Zaman Dondurucu (1)"><span>⏱️</span><span id="qiTime">0</span></button>
+            <button class="qitem-btn empty" data-item="magnet" title="🧲 Kiraz Mıknatısı (2)"><span>🧲</span><span id="qiMag">0</span></button>
+            <button class="qitem-btn empty" data-item="startShield" title="🛡️ Kalkan (3)"><span>🛡️</span><span id="qiShd">0</span></button>
+            <button class="qitem-btn empty" data-item="bombPack" title="💣 +2 Bomba Paketi (4)"><span>📦</span><span id="qiBmb">0</span></button>
+            <button class="qitem-btn empty" data-item="potion" title="❤️ +1 Can İksiri (5)"><span>❤️</span><span id="qiPot">0</span></button>
+            <button class="qitem-btn empty" data-item="startSpeed" title="⚡ Hız Başlangıcı (6)"><span>⚡</span><span id="qiSpd">0</span></button>
+          </div>
+          <button class="bomb-btn empty" id="btnBomb">
+            <span>💣 BOMBA</span>
+            <span id="bombSubText" style="font-size:9px; color:#bae6fd;">YERDEN TOPLA</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 1. GİRİŞ EKRANI -->
+      <div class="overlay title-screen open" id="titleOverlay">
+        <div class="title-top-bar">
+          <div class="name-box">
+            <label for="playerNameInput">OYUNCU İSMİ</label>
+            <input type="text" id="playerNameInput" class="name-input" maxlength="14" value="Kaptan" placeholder="İsim gir..." />
+          </div>
+          <button class="net-pill" id="btnTitleNet">🌐 <span id="netStatusShort">Offline</span></button>
+        </div>
+
+        <div>
+          <div class="studio-top">OsTc Studios</div>
+          <div class="game-title">KAPTAN</div>
+          <div class="title-trophy-bar" id="titleTrophyBar">🏆 0 Kupa</div>
+          <div class="title-sub" id="titleBestText">Rekor Skor: 0 • Rekor Mesafe: 0 m</div>
+        </div>
+
+        <div class="title-actions">
+          <canvas id="titleHeroCanvas" width="64" height="64" class="mini-sprite" style="width:64px;height:64px;"></canvas>
+          <button class="btn-start" id="btnStart">Başlat</button>
+          <div class="btn-grid-2">
+            <button class="btn-sec" id="btnTitleLevels">🗺️ Seviye &amp; Modlar</button>
+            <button class="btn-sec" id="btnTitleShop">🛒 Dükkan (<span id="titleCherries">0</span>🍒)</button>
+            <button class="btn-sec" id="btnTitleWardrobe">👕 Kostüm Dolabı</button>
+            <button class="btn-sec" id="btnTitleLeague">🏆 Kupa Ligi</button>
+          </div>
+          <button class="btn-sec" id="btnTitleSettings">⚙️ Ayarlar, Kontroller &amp; Tema</button>
+        </div>
+
+        <div class="alpha-footer">Alfa 0.1</div>
+      </div>
+
+      <!-- 2. MODLAR & SEVİYE SEÇİCİ -->
+      <div class="overlay" id="levelsOverlay">
+        <div class="modal-box">
+          <div class="modal-title">🗺️ Seviyeler &amp; Modlar</div>
+
+          <div class="mode-card-row">
+            <button class="mode-btn" id="btnStartTimed">⏱️ Süreli Mod<br><span style="font-size:9px;color:#fef08a;">60 sn Mesafe/Skor</span></button>
+            <button class="mode-btn" id="btnStartCherryHunt">🪙 Kiraz Avı<br><span style="font-size:9px;color:#fef08a;">En Çok Kiraz Topla</span></button>
+          </div>
+          <div class="mode-card-row">
+            <button class="mode-btn" id="btnStartBreaker" style="grid-column:span 2;background:#1e40af;border-color:#93c5fd;">🛡️ Engel Kıran Modu — Bol Kalkan &amp; Kırılabilir Engel!</button>
+          </div>
+
+          <div style="font-size:11px;font-weight:bold;color:#fde047;margin-bottom:4px;">🏖️ Serbest Mod (Kupa Düşürmez)</div>
+          <div class="free-diff-row">
+            <button class="free-diff-btn" data-free="easy">Kolay</button>
+            <button class="free-diff-btn" data-free="medium">Orta</button>
+            <button class="free-diff-btn" data-free="hard">Zor</button>
+          </div>
+
+          <div class="modal-text" id="levelsSubtitle" style="margin-bottom:6px;">Açık seviye: 1 (Zorluk Tavanı Sv.10)</div>
+          <div class="level-grid" id="levelGrid"></div>
+          <div class="modal-actions">
+            <button class="btn-sm sec" id="btnCloseLevels">Geri</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. KİRAZ DÜKKANI -->
+      <div class="overlay" id="shopOverlay">
+        <div class="modal-box">
+          <div class="modal-title">🛒 Kiraz Dükkanı (<span id="shopCherries">0</span> 🍒)</div>
+          <div class="modal-text" style="margin-bottom:6px;">Eşyalar envanterinde saklanır; oyun içi sağ alttaki hızlı tuşlardan (1-6) kullanılır.</div>
+          <div class="setting-row" style="padding:6px 8px;margin-bottom:8px;">
+            <div class="setting-head" style="margin-bottom:0;">
+              <span style="font-size:11px;">Başlangıç Eşyalarını Otomatik Kullan (🛡️/⚡)</span>
+              <button class="btn-sm sel" id="btnToggleAutoStart" style="font-size:10px;padding:3px 7px;">Açık</button>
+            </div>
+          </div>
+          <div class="scroll-list" id="shopList"></div>
+          <div class="modal-actions">
+            <button class="btn-sm" id="btnCloseShop">Kapat</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. KUPA LİGİ & JSON YEDEK -->
+      <div class="overlay" id="leagueOverlay">
+        <div class="modal-box">
+          <div class="modal-title">🏆 Kupa Ligi</div>
+          <div class="scroll-list" id="leagueList" style="max-height:220px;"></div>
+          <div class="setting-row" style="padding:7px;">
+            <div style="font-size:10px;font-weight:bold;color:#93c5fd;">JSON Yedekle / Geri Yükle</div>
+            <textarea id="leagueJsonBox" class="text-field" rows="2" placeholder="Yedek JSON buraya..."></textarea>
+            <div class="modal-actions" style="margin-top:6px;">
+              <button class="btn-sm sel" id="btnCopyJson">📋 JSON Kopyala</button>
+              <button class="btn-sm" id="btnImportJson">📥 JSON Yükle</button>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button class="btn-sm sec" id="btnCloseLeague">Kapat</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. LAN / ONLINE (KaptanNet) MODALI -->
+      <div class="overlay" id="netOverlay">
+        <div class="modal-box">
+          <div class="modal-title">🌐 Online / LAN (KaptanNet)</div>
+          <div class="modal-text" id="netStatusDetail">Durum: Offline</div>
+          <div class="setting-row">
+            <div class="setting-head" style="margin-bottom:4px;"><span>Bağlantı Modu</span></div>
+            <div class="ctrl-choice-row">
+              <button class="ctrl-choice active" data-netmode="offline">Offline</button>
+              <button class="ctrl-choice" data-netmode="lan-sim">LAN Sim</button>
+              <button class="ctrl-choice" data-netmode="ws">WebSocket</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div style="font-weight:bold;">Oda Kodu (LAN Sim / WS)</div>
+            <input type="text" id="netRoomInput" class="text-field" value="KAPTAN-01" maxlength="16" />
+          </div>
+          <div class="setting-row">
+            <div style="font-weight:bold;">WebSocket URL (Opsiyonel)</div>
+            <input type="text" id="netUrlInput" class="text-field" placeholder="ws://localhost:8080" />
+          </div>
+          <div class="modal-actions">
+            <button class="btn-sm" id="btnNetConnect">Bağlan / Uygula</button>
+            <button class="btn-sm sec" id="btnNetDisconnect">Kes</button>
+            <button class="btn-sm sec" id="btnCloseNet">Kapat</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6. AYARLAR, KONTROLLER & HARİTA TEMASI -->
+      <div class="overlay" id="settingsOverlay">
+        <div class="modal-box">
+          <div class="modal-title">⚙️ Ayarlar &amp; Kontroller</div>
+          <div class="setting-row">
+            <div class="setting-head" style="margin-bottom:4px;"><span>Dokunmatik Kontrol Modu</span></div>
+            <div class="ctrl-choice-row">
+              <button class="ctrl-choice active" id="btnCtrlButtons">Büyük Tuşlar</button>
+              <button class="ctrl-choice" id="btnCtrlJoystick">Analog Joystick</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-head" style="margin-bottom:4px;"><span>Havuz Görsel Teması</span></div>
+            <div class="ctrl-choice-row">
+              <button class="ctrl-choice active" data-theme="classic">Klasik</button>
+              <button class="ctrl-choice" data-theme="sunset">🌅 Gün Batımı</button>
+              <button class="ctrl-choice" data-theme="night">🌙 Gece Neon</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-head" style="margin-bottom:0;">
+              <span>Arka Plan Müziği</span>
+              <button class="btn-sm sel" id="btnMusicToggle">🎵 Müzik: Açık</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-head" style="margin-bottom:0;">
+              <span>Ses Durumu</span>
+              <button class="btn-sm sel" id="btnMuteToggle">🔊 Açık</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-head">
+              <span>Ses Seviyesi</span>
+              <span id="volText">70%</span>
+            </div>
+            <input type="range" id="volSlider" min="0" max="100" value="70" />
+          </div>
+          <div class="modal-actions">
+            <button class="btn-sm" id="btnCloseSettings">Tamam</button>
+            <button class="btn-sm warn" id="btnSettingsMainMenu" style="display:none;">Ana Menüye Dön</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 7. KOSTÜM DOLABI -->
+      <div class="overlay" id="wardrobeOverlay">
+        <div class="modal-box">
+          <div class="modal-title">👕 Kostüm Dolabı</div>
+          <div class="modal-text">4/4 📄 Kağıt toplayarak veya 🍒 Kiraz ile kostüm açabilirsin.</div>
+          <div class="scroll-list" id="wardrobeList"></div>
+          <div class="modal-actions">
+            <button class="btn-sm" id="btnCloseWardrobe">Kapat</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 8. HARİTA TAMAMLANDI (4/4 KAĞIT) -->
+      <div class="overlay" id="mapOverlay">
+        <div class="modal-box">
+          <div class="modal-title">🗺️ Harita Tamamlandı!</div>
+          <div class="modal-text">4/4 Kağıt birleşti ve yeni kostüm açıldı!</div>
+          <canvas id="combinedMapCanvas" width="128" height="128" class="mini-sprite" style="width:128px;height:128px;margin:0 auto 10px;display:block;"></canvas>
+          <div class="modal-text" id="mapUnlockMsg" style="color:#fde047;font-weight:bold;"></div>
+          <div class="modal-actions">
+            <button class="btn-sm" id="btnCloseMap">Devam Et</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 9. SEVİYE SONU / MOD ÖZET, KUPA, KİRAZ & REKOR EKRANI -->
+      <div class="overlay" id="levelClearOverlay">
+        <div class="modal-box">
+          <div class="modal-title" id="clearTitle">🏁 Seviye Tamamlandı!</div>
+          <div id="clearTrophyBox" class="trophy-result-box">🏆 0 (+0) • +20 🍒</div>
+          <div id="clearRecordBadge" class="record-badge">Mevcut Rekor: 0</div>
+          <div class="modal-text" id="clearInfo"></div>
+          <div class="modal-actions">
+            <button class="btn-sm" id="btnNextLevel">Sonraki Seviye ➔</button>
+            <button class="btn-sm sec" id="btnClearMenu" style="display:none;">Ana Menü</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 10. ÖLÜM EKRANI -->
+      <div class="overlay" id="gameOverOverlay">
+        <div class="modal-box">
+          <div class="modal-title" style="color:#f87171;">💥 Oyun Bitti!</div>
+          <div class="death-reason-box" id="deathReasonBox">Ölüm Sebebi: -</div>
+          <div class="modal-text" id="gameOverStats"></div>
+          <div class="modal-actions">
+            <button class="btn-sm" id="btnRetry">↻ Yeniden Başla</button>
+            <button class="btn-sm sec" id="btnBackTitle">Ana Menü</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="error-box" id="errorBox"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // =====================================================================
+      // 0. WINDOW.ONERROR YAKALAYICI (OYUNU KİLİTLEMEZ)
+      // =====================================================================
+      const errorBox = document.getElementById("errorBox");
+      function showErrorBox(msg) {
+        try {
+          console.error(msg);
+          if (!errorBox) return;
+          errorBox.textContent = "Hata: " + String(msg).slice(0, 110);
+          errorBox.style.display = "block";
+          setTimeout(() => { errorBox.style.display = "none"; }, 4500);
+        } catch (_) {}
+      }
+      window.onerror = (msg, src, line) => {
+        showErrorBox(`${msg} (S:${line || 0})`);
+        return true;
+      };
+      window.addEventListener("unhandledrejection", (e) => {
+        showErrorBox(e.reason || "Promise hatası");
+        e.preventDefault();
+      });
+
+      // =====================================================================
+      // 1. CANVAS & TEMEL SABİTLER (450x800, imageSmoothingEnabled = false)
+      // =====================================================================
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+
+      const W = 450;
+      const H = 800;
+      const POOL_LEFT = 30;
+      const POOL_RIGHT = W - 30;
+      const POOL_WIDTH = POOL_RIGHT - POOL_LEFT;
+      const LANES = [
+        POOL_LEFT + 39,
+        POOL_LEFT + 117,
+        POOL_LEFT + 195,
+        POOL_LEFT + 273,
+        POOL_LEFT + 351
+      ];
+      const BASE_FINISH_DIST = 2400;
+      const PX_PER_METER = 20;
+      const SAVE_KEY = "kaptan_classic_alfa01_v5";
+
+      // =====================================================================
+      // 2. ONLINE / LAN ALTYAPISI (window.KaptanNet)
+      // =====================================================================
+      const KaptanNet = {
+        mode: "offline", // "offline" | "lan-sim" | "ws"
+        roomCode: "KAPTAN-01",
+        playerName: "Kaptan",
+        wsUrl: "",
+        ws: null,
+        connected: false,
+        listeners: [],
+
+        connect(url, roomCode, playerName) {
+          this.disconnect();
+          this.roomCode = (roomCode || "KAPTAN-01").trim() || "KAPTAN-01";
+          this.playerName = (playerName || "Kaptan").trim() || "Kaptan";
+          const cleanUrl = (url || "").trim();
+
+          if (cleanUrl) {
+            this.wsUrl = cleanUrl;
+            try {
+              const socket = new WebSocket(cleanUrl);
+              this.ws = socket;
+              this.mode = "ws";
+              socket.onopen = () => {
+                this.connected = true;
+                this._emit({ type: "joined", roomCode: this.roomCode, playerName: this.playerName });
+                updateNetUI();
+              };
+              socket.onmessage = (ev) => {
+                try {
+                  const data = JSON.parse(ev.data);
+                  this._emit(data);
+                } catch (_) {}
+              };
+              socket.onerror = () => {
+                // Sunucu yoksa hata verip düşmeden lan-sim/offline'a dön
+                this.ws = null;
+                this.connected = false;
+                this.mode = this.roomCode ? "lan-sim" : "offline";
+                updateNetUI();
+              };
+              socket.onclose = () => {
+                this.ws = null;
+                this.connected = false;
+                if (this.mode === "ws") {
+                  this.mode = "lan-sim";
+                  updateNetUI();
+                }
+              };
+              return;
+            } catch (_) {
+              this.ws = null;
+              this.mode = "lan-sim";
+              this.connected = true;
+              updateNetUI();
+              return;
+            }
+          }
+
+          if (this.roomCode) {
+            this.mode = "lan-sim";
+            this.connected = true;
+          } else {
+            this.mode = "offline";
+            this.connected = false;
+          }
+          updateNetUI();
+        },
+
+        sendState(payload) {
+          try {
+            if (this.mode === "ws" && this.ws && this.ws.readyState === 1) {
+              this.ws.send(JSON.stringify({ room: this.roomCode, name: this.playerName, ...payload }));
+            }
+          } catch (_) {}
+        },
+
+        onRemoteState(cb) {
+          if (typeof cb === "function") this.listeners.push(cb);
+        },
+
+        _emit(data) {
+          this.listeners.forEach((fn) => {
+            try { fn(data); } catch (_) {}
+          });
+        },
+
+        disconnect() {
+          try {
+            if (this.ws) {
+              this.ws.onopen = this.ws.onmessage = this.ws.onerror = this.ws.onclose = null;
+              this.ws.close();
+            }
+          } catch (_) {}
+          this.ws = null;
+          this.connected = false;
+          this.mode = "offline";
+          updateNetUI();
+        },
+
+        getRoomSeed() {
+          let h = 0;
+          const str = this.roomCode || "KAPTAN";
+          for (let i = 0; i < str.length; i++) {
+            h = (h * 31 + str.charCodeAt(i)) % 100000;
+          }
+          return Math.max(11, h);
+        }
+      };
+      window.KaptanNet = KaptanNet;
+
+      // =====================================================================
+      // 3. WEB AUDIO SES + DÖNGÜSEL 8-BİT ARKA PLAN MÜZİĞİ
+      // =====================================================================
+      const audio = {
+        ctx: null,
+        master: null,
+        bgmGain: null,
+        volume: 70,
+        muted: false,
+        musicEnabled: true,
+        bgmStep: 0,
+        bgmTimer: null
+      };
+
+      const BGM_LEAD = [
+        523.25, 0, 659.25, 783.99, 659.25, 0, 587.33, 523.25,
+        440.00, 0, 523.25, 659.25, 587.33, 0, 493.88, 392.00,
+        523.25, 0, 659.25, 783.99, 880.00, 0, 783.99, 659.25,
+        587.33, 659.25, 523.25, 0, 493.88, 440.00, 392.00, 0
+      ];
+      const BGM_BASS = [
+        130.81, 0, 196.00, 0, 130.81, 0, 196.00, 0,
+        110.00, 0, 164.81, 0, 146.83, 0, 196.00, 0,
+        130.81, 0, 196.00, 0, 174.61, 0, 196.00, 0,
+        146.83, 0, 196.00, 0, 130.81, 0, 196.00, 0
+      ];
+
+      function startBgmScheduler() {
+        if (audio.bgmTimer !== null) return;
+        audio.bgmTimer = setInterval(() => {
+          try {
+            if (!audio.ctx || audio.ctx.state !== "running") return;
+            if (!audio.musicEnabled || audio.muted || audio.volume <= 0) return;
+
+            const idx = audio.bgmStep % BGM_LEAD.length;
+            audio.bgmStep += 1;
+            const now = audio.ctx.currentTime;
+
+            const leadFreq = BGM_LEAD[idx];
+            if (leadFreq > 0 && audio.bgmGain) {
+              const osc = audio.ctx.createOscillator();
+              const g = audio.ctx.createGain();
+              osc.type = "triangle";
+              osc.frequency.setValueAtTime(leadFreq, now);
+              g.gain.setValueAtTime(0.06, now);
+              g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+              osc.connect(g);
+              g.connect(audio.bgmGain);
+              osc.start(now);
+              osc.stop(now + 0.17);
+            }
+
+            const bassFreq = BGM_BASS[idx];
+            if (bassFreq > 0 && audio.bgmGain) {
+              const bOsc = audio.ctx.createOscillator();
+              const bg = audio.ctx.createGain();
+              bOsc.type = "sine";
+              bOsc.frequency.setValueAtTime(bassFreq, now);
+              bg.gain.setValueAtTime(0.08, now);
+              bg.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+              bOsc.connect(bg);
+              bg.connect(audio.bgmGain);
+              bOsc.start(now);
+              bOsc.stop(now + 0.19);
+            }
+          } catch (_) {}
+        }, 190);
+      }
+
+      function initAudio() {
+        try {
+          if (!audio.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audio.ctx = new AC();
+            audio.master = audio.ctx.createGain();
+            audio.master.connect(audio.ctx.destination);
+            audio.bgmGain = audio.ctx.createGain();
+            audio.bgmGain.connect(audio.master);
+            applyAudioVolume();
+            startBgmScheduler();
+          }
+          if (audio.ctx.state === "suspended") audio.ctx.resume();
+        } catch (_) {}
+      }
+
+      function applyAudioVolume() {
+        if (!audio.master || !audio.ctx) return;
+        const val = audio.muted ? 0 : (audio.volume / 100) * 0.48;
+        audio.master.gain.setValueAtTime(val, audio.ctx.currentTime);
+        if (audio.bgmGain) {
+          audio.bgmGain.gain.setValueAtTime(audio.musicEnabled ? 0.65 : 0, audio.ctx.currentTime);
+        }
+      }
+
+      function tone(freq, dur = 0.09, type = "square", gainVal = 0.22, endFreq = null) {
+        try {
+          initAudio();
+          if (!audio.ctx || !audio.master || audio.muted || audio.volume <= 0) return;
+          const now = audio.ctx.currentTime;
+          const osc = audio.ctx.createOscillator();
+          const g = audio.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+          g.gain.setValueAtTime(gainVal, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(g);
+          g.connect(audio.master);
+          osc.start(now);
+          osc.stop(now + dur);
+        } catch (_) {}
+      }
+
+      const sfx = {
+        cherry: () => tone(680, 0.08, "square", 0.2, 960),
+        heart: () => tone(523, 0.12, "sine", 0.24, 1046),
+        paper: () => tone(520, 0.11, "triangle", 0.24, 840),
+        bombPickup: () => tone(440, 0.09, "sine", 0.22, 660),
+        shield: () => {
+          tone(523, 0.08, "triangle", 0.22, 784);
+          setTimeout(() => tone(987, 0.12, "triangle", 0.22), 70);
+        },
+        timeFreeze: () => {
+          tone(987, 0.15, "sine", 0.24, 330);
+          setTimeout(() => tone(660, 0.18, "triangle", 0.2, 220), 80);
+        },
+        magnet: () => tone(480, 0.14, "triangle", 0.22, 920),
+        smash: () => tone(210, 0.14, "sawtooth", 0.26, 95),
+        boost: () => tone(420, 0.12, "sine", 0.22, 880),
+        bombThrow: () => tone(300, 0.11, "triangle", 0.2, 140),
+        bombFreeze: () => {
+          tone(880, 0.12, "sine", 0.24, 420);
+          setTimeout(() => tone(1180, 0.14, "triangle", 0.2, 620), 60);
+        },
+        hurt: () => tone(175, 0.22, "sawtooth", 0.28, 60),
+        sniper: () => tone(940, 0.13, "sawtooth", 0.2, 200),
+        win: () => {
+          tone(440, 0.1, "square", 0.2);
+          setTimeout(() => tone(554, 0.1, "square", 0.2), 100);
+          setTimeout(() => tone(659, 0.22, "square", 0.22), 200);
+        },
+        unlock: () => {
+          tone(523, 0.09, "square", 0.22);
+          setTimeout(() => tone(659, 0.09, "square", 0.22), 95);
+          setTimeout(() => tone(784, 0.22, "square", 0.24), 190);
+        }
+      };
+
+      // =====================================================================
+      // 4. 32x32 & 16x16 PİKSEL MATRİSLERİ + OFFSCREEN SPRITE ÜRETİCİ
+      // =====================================================================
+      function createSpriteSize(rows, palette, size = 32, flipX = false) {
+        const off = document.createElement("canvas");
+        off.width = size;
+        off.height = size;
+        const octx = off.getContext("2d");
+        octx.imageSmoothingEnabled = false;
+        for (let y = 0; y < size; y++) {
+          const row = rows[y] || "";
+          for (let x = 0; x < size; x++) {
+            const c = palette[row[x] || "."];
+            if (!c) continue;
+            octx.fillStyle = c;
+            octx.fillRect(flipX ? size - 1 - x : x, y, 1, 1);
+          }
+        }
+        return off;
+      }
+
+      function createSprite32(rows, palette, flipX = false) {
+        return createSpriteSize(rows, palette, 32, flipX);
+      }
+
+      // 16x16 Piksel Kalp Matrisi (HUD + Toplanabilir Can)
+      const HEART_16 = [
+        "................",
+        "..oooo....oooo..",
+        ".orrrro..orrrro.",
+        "orwwrrroorrrrddo",
+        "orwwrrrrrrrrrddo",
+        "orrrrrrrrrrrrddo",
+        "orrrrrrrrrrrrddo",
+        ".orrrrrrrrrrddo.",
+        ".orrrrrrrrrrddo.",
+        "..orrrrrrrrddo..",
+        "...orrrrrrddo...",
+        "....orrrrddo....",
+        ".....orrddo.....",
+        "......ordo......",
+        ".......oo.......",
+        "................"
+      ];
+
+      const SWIMMER_0 = [
+        ".....................nn.........",
+        ".....................nn.........",
+        "............wwww.....nn.........",
+        "...........occcco....nn.........",
+        "....ooo...occeeccoo..nn.........",
+        "...okkko.occeeeccco..nn.........",
+        "...okkko.oggkggkggo..nn.........",
+        "...okkko.okkkkkkkko..nn.........",
+        "....okko..okkkkkkko.nnn.........",
+        "....okko...okkkkko..nn..........",
+        "....okkko.oossssooo.............",
+        ".....okkoossttttssoo............",
+        ".....okkoossssssssoo............",
+        "......oooossssssssookoo.........",
+        ".........ossttttssokkko.........",
+        ".........ossssssssookko.........",
+        ".........osssssssso.okko........",
+        ".........osssssssso.okko........",
+        ".........ossttttssso.okko.......",
+        "..........osssssssso..okko......",
+        "..........oossssssoo...ooo......",
+        "...........oossssoo.............",
+        "...........okko.okko............",
+        "...........okko.okko............",
+        "..........okko...okko...........",
+        "..........okko...okko...........",
+        "..........offo....okko..........",
+        ".........offfo....offo..........",
+        ".........offfo...offfo..........",
+        "..........ooo....offfo..........",
+        "..................ooo...........",
+        "................................"
+      ];
+
+      const SWIMMER_1 = [
+        ".....................nn.........",
+        ".....................nn.........",
+        "............wwww.....nn.........",
+        "...........occcco....nn.........",
+        "..........occeeccoo..nn...ooo...",
+        ".........occeeeccco..nn..okkko..",
+        ".........oggkggkggo..nn..okkko..",
+        ".........okkkkkkkko..nn..okkko..",
+        "..........okkkkkkko.nnn..okko...",
+        "...........okkkkko..nn...okko...",
+        "..........oossssooo.....okkko...",
+        ".........ossttttssoo....okko....",
+        ".........ossssssssoo....okko....",
+        ".....ookoossssssssooooo.ooo.....",
+        ".....okkkossttttssso............",
+        ".....okkoosssssssso.............",
+        "....okko.osssssssso.............",
+        "....okko.osssssssso.............",
+        "...okko..ossttttssso............",
+        "...okko...osssssssso............",
+        "...ooo....oossssssoo............",
+        "...........oossssoo.............",
+        "...........okko.okko............",
+        "...........okko.okko............",
+        "..........okko...okko...........",
+        "..........okko...okko...........",
+        "..........okko....offo..........",
+        "..........offo...offfo..........",
+        ".........offfo...offfo..........",
+        ".........offfo....ooo...........",
+        "..........ooo...................",
+        "................................"
+      ];
+
+      const SHARK_0 = [
+        "................................",
+        "..............ooo...............",
+        ".............obbo...............",
+        "............obbbo...............",
+        "...........obbbbo...............",
+        "..........obbbbbo...............",
+        "..ooo.....obbbbbo...............",
+        "..obbo...obbbbbbbo..............",
+        "..obbbo..obbbbbbbbo.............",
+        "...obbbboobbbbbbbbbbbooo........",
+        "...obbbbbbbbbbbbbbbbbbbbooo.....",
+        "....obbbbbbbbbbbbbbbbbbbbbbbo...",
+        "....obbbbbbbbbbbbbbbbbbbgbbbbo..",
+        ".....obbbbbbbbbbbbbbbbbggggbbo..",
+        "....obbbbbbbbbbbbbbbbbbbbbbbo...",
+        "...obbbbbbwwwwwbbbbbbwwwwwww....",
+        "..obbbo..owwwwwwwwwwwwwww.......",
+        "..obbo....oowwwwwwwwwwww........",
+        "..ooo.......oowwwwwwwwo.........",
+        "..............oooooooo..........",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................"
+      ];
+
+      const SHARK_1 = [
+        "................................",
+        "..............ooo...............",
+        ".............obbo...............",
+        "............obbbo...............",
+        "...........obbbbo...............",
+        "..........obbbbbo...............",
+        "..........obbbbbo...............",
+        ".........obbbbbbbo..............",
+        "...ooo...obbbbbbbbo.............",
+        "..obbbboobbbbbbbbbbbbooo........",
+        "..obbbbbbbbbbbbbbbbbbbbbooo.....",
+        "...obbbbbbbbbbbbbbbbbbbbbbbbo...",
+        "....obbbbbbbbbbbbbbbbbbbgbbbbo..",
+        ".....obbbbbbbbbbbbbbbbbggggbbo..",
+        "....obbbbbbbbbbbbbbbbbbbbbbbo...",
+        "...obbbbbbwwwwwbbbbbbwwwwwww....",
+        "...obbbo.owwwwwwwwwwwwwww.......",
+        "...obbo...oowwwwwwwwwwww........",
+        "...ooo......oowwwwwwwwo.........",
+        "..............oooooooo..........",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................"
+      ];
+
+      const SNIPER_MATRIX = [
+        "................................",
+        ".........oooooooo...............",
+        "........ohhhhhhhho..............",
+        ".......ohhhhhhhhhho.............",
+        ".......oooooooooooo.............",
+        "........okkkkkkko...............",
+        "........okgkkggko...............",
+        "........okkkkkkko...............",
+        "........ooorrrroo...............",
+        ".......oouuuuuuuoo..............",
+        "......oouuuuuuuuuoo.............",
+        "......oouuuuttuuuoo.............",
+        "......oouuuuuuuuuoooooooooooo...",
+        "......oouuuuuuuookkmmmmmgggmmmo.",
+        ".......oouuuuuuoooooooooooooo...",
+        ".......oouuuuuuuoo..............",
+        ".......ooooooooooo..............",
+        "......obbbbbbbbbbbbo............",
+        "......obrrrrrrrrrrbo............",
+        "......obbbbbbbbbbbbo............",
+        "......obbo......obbo............",
+        "......obbo......obbo............",
+        "......obbo......obbo............",
+        "......obbo......obbo............",
+        "......oooo......oooo............",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................"
+      ];
+
+      const CHERRY_MATRIX = [
+        "................................",
+        "..................oooo..........",
+        ".................ollllo.........",
+        "................ollllggo........",
+        "...............ogggogggo........",
+        "..............oggo..ooo.........",
+        ".............oggo...............",
+        "............ogggo...............",
+        "...........oggooggo.............",
+        "..........oggo..oggo............",
+        ".........oggo....oggo...........",
+        "........oggo......oggo..........",
+        "......oooogo......ogoooo........",
+        ".....orrrrrro....orrrrrro.......",
+        "....orwwrrrrro..orwwrrrrro......",
+        "....orwwrrrrro..orwwrrrrro......",
+        "....orrrrrrrro..orrrrrrrro......",
+        "....orrrrrddro..orrrrrddro......",
+        "....orrrrddddo..orrrrddddo......",
+        ".....ordddddo....ordddddo.......",
+        "......oooooo......oooooo........",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................"
+      ];
+
+      const PAPER_MATRIX = [
+        "................................",
+        ".....oooooooooooooooooo.........",
+        "....opppppppppppppppppoo........",
+        "....oppppppppppppppppoplo.......",
+        "....opppddddpppppppppopllo......",
+        "....oppppppppppppppppoooooo.....",
+        "....opppppxxpppppppppppppo......",
+        "....oppppxxxxppppppppppppo......",
+        "....opppppxxpppppppppppppo......",
+        "....opppppppppddpppppppppo......",
+        "....oppppppppppddppppppppo......",
+        "....opppppppppppddpppppppo......",
+        "....opppddpppppppddppppppo......",
+        "....oppppddppppppppppppppo......",
+        "....opppppddppppddpppppppo......",
+        "....oppppppppppppppppppppo......",
+        "....oppppppddpppppppxxpppo......",
+        "....oppppppppppppppxxxxppo......",
+        "....opppppppppppppppxxpppo......",
+        "....oppppppppppppppppppppo......",
+        "....oppppppppppppppppppppo......",
+        "....obbbbbbbbbbbbbbbbbbbbo......",
+        ".....oooooooooooooooooooo.......",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................"
+      ];
+
+      const BOMB_MATRIX = [
+        "................................",
+        "....................yy..........",
+        "...................ywwy.........",
+        "..................yy..y.........",
+        ".................oo.............",
+        "................oo..............",
+        ".............oooooo.............",
+        "............occcccco............",
+        "...........ooccccccoo...........",
+        ".........ooccccccccccoo.........",
+        "........occwwccccccbbcco........",
+        ".......occwwwcccccbbbbcco.......",
+        ".......occwwcccccbbbbbbco.......",
+        "......occcccccccbbbbbbbbco......",
+        "......occccwwwwwbbbbbbbbco......",
+        "......occcwwwwwbbbbbbbbbco......",
+        "......occccccccbbbbbbbbbco......",
+        "......occcccccbbbbbbbbbbco......",
+        ".......occcccbbbbbbbbbbco.......",
+        ".......occcccbbbbbbbbbbco.......",
+        "........occcbbbbbbbbbbco........",
+        ".........oocbbbbbbbbbcoo........",
+        "...........ooccccccboo..........",
+        "............ooooooooo...........",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................"
+      ];
+
+      const SHIELD_MATRIX = [
+        "................................",
+        "..............oooo..............",
+        "..........oooobbbboooo..........",
+        "........oobbbbbwwbbbbboo........",
+        "......oobbbbwwwwwwwwbbbboo......",
+        ".....obbbwwccccccccccwwbbbo.....",
+        ".....obbbwcccwwwwwwcccwbbbo.....",
+        ".....obbbwccwwbbbbwwccwbbbo.....",
+        ".....obbbwccwbwwwwbwccwbbbo.....",
+        ".....obbbwccwbwwwwbwccwbbbo.....",
+        ".....obbbwccwwbbbbwwccwbbbo.....",
+        "......obbbwcccwwwwcccwbbbo......",
+        "......obbbwwccccccccwwbbbo......",
+        ".......obbbbwwwwwwwwbbbbo.......",
+        "........obbbbbbbbbbbbbbo........",
+        ".........obbbbbbbbbbbbo.........",
+        "..........obbbbbbbbbbo..........",
+        "...........obbbbbbbbo...........",
+        "............obbbbbbo............",
+        ".............obbbbo.............",
+        "..............oooo..............",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................"
+      ];
+
+      const BOOSTER_MATRIX = [
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "baaaaaaaaaaaaaaaaaaaaaaaaaaaaaab",
+        "baaaaaaaaaaaayyyyyaaaaaaaaaaaaab",
+        "baaaaaaaaaayywwwwwyyaaaaaaaaaaab",
+        "baaaaaaaayywwaaaaawwyyaaaaaaaaab",
+        "baaaaaayywwaaaaaaaaawwyyaaaaaaab",
+        "baaaayywwaaaaaaaaaaaaawwyyaaaaab",
+        "baayywwaaaaaaaaaaaaaaaaawwyyyaab",
+        "bayywaaaaaaaaaaaaaaaaaaaaaawyabb",
+        "baaaaaaaaaaaaaaaaaaaaaaaaaaaaaab",
+        "baaaaaaaaaaaayyyyyaaaaaaaaaaaaab",
+        "baaaaaaaaaayywwwwwyyaaaaaaaaaaab",
+        "baaaaaaaayywwaaaaawwyyaaaaaaaaab",
+        "baaaaaayywwaaaaaaaaawwyyaaaaaaab",
+        "baaaayywwaaaaaaaaaaaaawwyyaaaaab",
+        "baayywwaaaaaaaaaaaaaaaaawwyyyaab",
+        "bayywaaaaaaaaaaaaaaaaaaaaaawyabb",
+        "baaaaaaaaaaaaaaaaaaaaaaaaaaaaaab",
+        "baaaaaaaaaaaayyyyyaaaaaaaaaaaaab",
+        "baaaaaaaaaayywwwwwyyaaaaaaaaaaab",
+        "baaaaaaaayywwaaaaawwyyaaaaaaaaab",
+        "baaaaaayywwaaaaaaaaawwyyaaaaaaab",
+        "baaaayywwaaaaaaaaaaaaawwyyaaaaab",
+        "baayywwaaaaaaaaaaaaaaaaawwyyyaab",
+        "bayywaaaaaaaaaaaaaaaaaaaaaawyabb",
+        "baaaaaaaaaaaaaaaaaaaaaaaaaaaaaab",
+        "baaaaaaaaaaaayyyyyaaaaaaaaaaaaab",
+        "baaaaaaaaaayywwwwwyyaaaaaaaaaaab",
+        "baaaaaaaayywwaaaaawwyyaaaaaaaaab",
+        "baaaaaayywwaaaaaaaaawwyyaaaaaaab",
+        "baaaaaaaaaaaaaaaaaaaaaaaaaaaaaab",
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      ];
+
+      const TILE_MATRIX = [
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "bllllllllllllllbbllllllllllllllb",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaahhaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaahhaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaahhaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaahhaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "bddddddddddddddbbddddddddddddddb",
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "bllllllllllllllbbllllllllllllllb",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaahhaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaahhaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "blaaaaaaaaaaaaabblaaaaaaaaaaaaab",
+        "bddddddddddddddbbddddddddddddddb",
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      ];
+
+      const FOAM_MATRIX = [
+        "................................",
+        ".............wwww...............",
+        "............wccccw..............",
+        "........ww..wwwwww...ww.........",
+        ".......wccw.........wccw........",
+        ".......wwww..wwww...wwww........",
+        "............wccccw..............",
+        ".....www....wccccw......www.....",
+        "....wcccw....wwww......wcccw....",
+        "....wcccw..............wcccw....",
+        ".....www......www.......www.....",
+        ".............wcccw..............",
+        "........ww....www....ww.........",
+        ".......wccw.........wccw........",
+        ".......wwww.........wwww........",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................"
+      ];
+
+      const BUOY_PILLAR_MATRIX = [
+        "................................",
+        "...........oooooooooo...........",
+        ".........oorrrrrrrrrroo.........",
+        "........orrrwwwwwwwwrrro........",
+        ".......orrwwwwwwwwwwwwrro.......",
+        ".......orrrrrrrrrrrrrrrro.......",
+        "......orrrrrrrrrrrrrrrrrro......",
+        "......owwwwwwwwwwwwwwwwwwo......",
+        "......owwwwwwwwwwwwwwwwwwo......",
+        "......orrrrrrrrrrrrrrrrrro......",
+        "......orrrrrrrrrrrrrrrrrro......",
+        "......owwwwwwwwwwwwwwwwwwo......",
+        "......owwwwwwwwwwwwwwwwwwo......",
+        "......orrrrrrrrrrrrrrrrrro......",
+        "......orrrrrrrrrrrrrrrrrro......",
+        "......owwwwwwwwwwwwwwwwwwo......",
+        ".......owwwwwwwwwwwwwwwwo.......",
+        ".......orrrrrrrrrrrrrrrro.......",
+        "........obbbbbbbbbbbbbbo........",
+        ".........oooooooooooooo.........",
+        "......cccccccccccccccccccc......",
+        ".....cwwwwwwwwwwwwwwwwwwwwc.....",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................"
+      ];
+
+      const ISLAND_MATRIX = [
+        "....oooooooooooooooooooooooo....",
+        "..oowwwwwwwwwwwwwwwwwwwwwwwwoo..",
+        ".owwsssssssssssssssssssssssswwo.",
+        ".owsggggggggggggggggggggggggswo.",
+        ".owsgllllllllllllllllllllllgswo.",
+        ".owsglgggggggggggggggggggglgswo.",
+        ".owsglggllllggllllllggllllggswo.",
+        ".owsglggllllggllllllggllllggswo.",
+        ".owsglgggggggggggggggggggglgswo.",
+        ".owsglgggggggggggggggggggglgswo.",
+        ".owsglggggllllggggllllgggglgswo.",
+        ".owsglggggllllggggllllgggglgswo.",
+        ".owsglgggggggggggggggggggglgswo.",
+        ".owsglgggggggggggggggggggglgswo.",
+        ".owsglggllllggllllllggllllggswo.",
+        ".owsglgggggggggggggggggggglgswo.",
+        ".owsgllllllllllllllllllllllgswo.",
+        ".owsggggggggggggggggggggggggswo.",
+        ".owwsssssssssssssssssssssssswwo.",
+        "..oowwwwwwwwwwwwwwwwwwwwwwwwoo..",
+        "....oooooooooooooooooooooooo....",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................"
+      ];
+
+      const MOVING_BLOCK_MATRIX = [
+        "..oooooooooooooooooooooooooooo..",
+        ".oyyyyyyyyyyyyyyyyyyyyyyyyyyyyo.",
+        ".oyybbbbyyybbbbyyybbbbyyybbbbyo.",
+        ".oybbbbyyybbbbyyybbbbyyybbbbyyo.",
+        ".obbbbyyybbbbyyybbbbyyybbbbyyyo.",
+        ".oyyyyyyyyyyyyyyyyyyyyyyyyyyyyo.",
+        ".oyybbbbbbbbbbbbbbbbbbbbbbbbyyo.",
+        ".oyybddddddddddddddddddddddbyyo.",
+        ".oyybdrrrrrrrrrrrrrrrrrrrrdbyyo.",
+        ".oyybdrwwwwwwwwwwwwwwwwwwrdbyyo.",
+        ".oyybdrwwwwwwwwwwwwwwwwwwrdbyyo.",
+        ".oyybdrwwwwwwwwwwwwwwwwwwrdbyyo.",
+        ".oyybdrrrrrrrrrrrrrrrrrrrrdbyyo.",
+        ".oyybddddddddddddddddddddddbyyo.",
+        ".oyybbbbbbbbbbbbbbbbbbbbbbbbyyo.",
+        ".oyyyyyyyyyyyyyyyyyyyyyyyyyyyyo.",
+        ".oyybbbbyyybbbbyyybbbbyyybbbbyo.",
+        ".oybbbbyyybbbbyyybbbbyyybbbbyyo.",
+        ".obbbbyyybbbbyyybbbbyyybbbbyyyo.",
+        ".oyyyyyyyyyyyyyyyyyyyyyyyyyyyyo.",
+        "..oooooooooooooooooooooooooooo..",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................"
+      ];
+
+      const COSTUMES = [
+        { id: "classic_blue", name: "Klasik Mavi", desc: "Standart mavi mayo ve bone", cost: 0, palette: { o: "#0f172a", k: "#f5c29b", f: "#f5c29b", s: "#2563eb", t: "#93c5fd", c: "#1d4ed8", e: "#60a5fa", g: "#0f172a", w: null, n: null } },
+        { id: "cherry_red", name: "Kiraz Kırmızı", desc: "Kiraz armalı kırmızı mayo", cost: 15, palette: { o: "#0f172a", k: "#f5c29b", f: "#f5c29b", s: "#e11d48", t: "#fda4af", c: "#be123c", e: "#22c55e", g: "#0f172a", w: null, n: null } },
+        { id: "gold_fin", name: "Altın Palet", desc: "Altın taç ve altın paletler", cost: 30, palette: { o: "#0f172a", k: "#f5c29b", f: "#facc15", s: "#d97706", t: "#fef08a", c: "#f59e0b", e: "#fef08a", g: "#0f172a", w: "#fde047", n: null } },
+        { id: "wave_snorkel", name: "Dalga Şnorkel", desc: "Dalış gözlüğü ve turuncu şnorkel", cost: 45, palette: { o: "#0f172a", k: "#f5c29b", f: "#22d3ee", s: "#0891b2", t: "#67e8f9", c: "#0e7490", e: "#38bdf8", g: "#7dd3fc", w: null, n: "#fb923c" } },
+        { id: "pirate_captain", name: "Korsan Kaptan", desc: "Korsan bandanası ve siyah mayo", cost: 60, palette: { o: "#0f172a", k: "#eab68f", f: "#334155", s: "#1e293b", t: "#ef4444", c: "#991b1b", e: "#ffffff", g: "#0f172a", w: null, n: null } },
+        { id: "emerald_diver", name: "Zümrüt Dalgıç", desc: "Zümrüt dalış kıyafeti ve şnorkel", cost: 75, palette: { o: "#0f172a", k: "#f5c29b", f: "#4ade80", s: "#059669", t: "#a7f3d0", c: "#047857", e: "#34d399", g: "#a7f3d0", w: null, n: "#fde047" } },
+        { id: "ice_knight", name: "Buz Şövalyesi", desc: "Buz mavisi zırh ve gümüş taç", cost: 90, palette: { o: "#0f172a", k: "#f5c29b", f: "#bae6fd", s: "#0284c7", t: "#e0f2fe", c: "#38bdf8", e: "#ffffff", g: "#0f172a", w: "#e2e8f0", n: null } },
+        { id: "star_rainbow", name: "Yıldız Şampiyon", desc: "Mor-altın şnorkel ve palet", cost: 110, palette: { o: "#0f172a", k: "#f5c29b", f: "#fde047", s: "#9333ea", t: "#f472b6", c: "#7e22ce", e: "#fde047", g: "#67e8f9", w: "#fde047", n: "#f472b6" } },
+        { id: "night_ninja", name: "Gece Ninjası", desc: "Koyu zırh ve kızıl şerit", cost: 130, palette: { o: "#020617", k: "#d99b72", f: "#dc2626", s: "#0f172a", t: "#ef4444", c: "#1e293b", e: "#dc2626", g: "#f8fafc", w: null, n: null } }
+      ];
+
+      const BOT_CONFIGS = [
+        { id: "b1", name: "Mor Şimşek", lane: 0, s: "#7c3aed", t: "#ddd6fe", c: "#5b21b6", e: "#a78bfa", k: "#ebb48d" },
+        { id: "b2", name: "Yeşil Kurbağa", lane: 1, s: "#16a34a", t: "#bbf7d0", c: "#15803d", e: "#4ade80", k: "#d99b72" },
+        { id: "b3", name: "Turuncu Kaplan", lane: 3, s: "#ea580c", t: "#fed7aa", c: "#c2410c", e: "#fb923c", k: "#f5c29b" },
+        { id: "b4", name: "Pembe Yunus", lane: 4, s: "#db2777", t: "#fbcfe8", c: "#9d174d", e: "#f472b6", k: "#e6b08a" }
+      ];
+
+      const sprites = {
+        costumes: {},
+        bots: {},
+        heartFull16: createSpriteSize(HEART_16, { o: "#0f172a", r: "#ef4444", d: "#991b1b", w: "#fecaca" }, 16),
+        heartEmpty16: createSpriteSize(HEART_16, { o: "#0f172a", r: "#1e293b", d: "#0f172a", w: "#334155" }, 16),
+        sharkRight: [
+          createSprite32(SHARK_0, { o: "#0f172a", b: "#64748b", w: "#f1f5f9", g: "#ef4444" }, false),
+          createSprite32(SHARK_1, { o: "#0f172a", b: "#64748b", w: "#f1f5f9", g: "#ef4444" }, false)
+        ],
+        sharkLeft: [
+          createSprite32(SHARK_0, { o: "#0f172a", b: "#64748b", w: "#f1f5f9", g: "#ef4444" }, true),
+          createSprite32(SHARK_1, { o: "#0f172a", b: "#64748b", w: "#f1f5f9", g: "#ef4444" }, true)
+        ],
+        sniperLeft: createSprite32(SNIPER_MATRIX, { o: "#0f172a", h: "#1e293b", k: "#f5c29b", g: "#ef4444", r: "#dc2626", u: "#334155", t: "#64748b", m: "#475569", b: "#78350f" }, false),
+        sniperRight: createSprite32(SNIPER_MATRIX, { o: "#0f172a", h: "#1e293b", k: "#f5c29b", g: "#ef4444", r: "#dc2626", u: "#334155", t: "#64748b", m: "#475569", b: "#78350f" }, true),
+        cherry: createSprite32(CHERRY_MATRIX, { o: "#0f172a", l: "#4ade80", g: "#16a34a", r: "#e11d48", d: "#9f1239", w: "#ffe4e6" }),
+        paper: createSprite32(PAPER_MATRIX, { o: "#451a03", p: "#fef3c7", b: "#d97706", l: "#fde68a", d: "#92400e", x: "#dc2626" }),
+        bomb: createSprite32(BOMB_MATRIX, { o: "#0f172a", c: "#38bdf8", b: "#0284c7", w: "#e0f2fe", y: "#facc15" }),
+        botBomb: createSprite32(BOMB_MATRIX, { o: "#0f172a", c: "#a855f7", b: "#6b21a8", w: "#f3e8ff", y: "#ef4444" }),
+        shield: createSprite32(SHIELD_MATRIX, { o: "#0f172a", b: "#2563eb", c: "#38bdf8", w: "#ffffff" }),
+        booster: createSprite32(BOOSTER_MATRIX, { b: "#0369a1", a: "#0ea5e9", y: "#facc15", w: "#fef08a" }),
+        tiles: {
+          classic: createSprite32(TILE_MATRIX, { b: "#0369a1", l: "#38bdf8", a: "#0ea5e9", h: "#7dd3fc", d: "#0284c7" }),
+          sunset: createSprite32(TILE_MATRIX, { b: "#7c2d12", l: "#fb923c", a: "#ea580c", h: "#fde047", d: "#9a3412" }),
+          night: createSprite32(TILE_MATRIX, { b: "#020617", l: "#1e3a8a", a: "#0f172a", h: "#38bdf8", d: "#091124" })
+        },
+        foam: createSprite32(FOAM_MATRIX, { w: "#ffffff", c: "#bae6fd" }),
+        buoy: createSprite32(BUOY_PILLAR_MATRIX, { o: "#0f172a", r: "#ef4444", w: "#ffffff", b: "#475569", c: "#bae6fd" }),
+        island: createSprite32(ISLAND_MATRIX, { o: "#0f172a", w: "#e2e8f0", s: "#fde68a", g: "#16a34a", l: "#4ade80" }),
+        wallBlock: createSprite32(ISLAND_MATRIX, { o: "#0f172a", w: "#94a3b8", s: "#64748b", g: "#475569", l: "#cbd5e1" }),
+        movingBlock: createSprite32(MOVING_BLOCK_MATRIX, { o: "#0f172a", y: "#facc15", b: "#1e293b", d: "#475569", r: "#ef4444", w: "#fecaca" })
+      };
+
+      COSTUMES.forEach((c) => {
+        sprites.costumes[c.id] = [createSprite32(SWIMMER_0, c.palette), createSprite32(SWIMMER_1, c.palette)];
+      });
+      BOT_CONFIGS.forEach((b) => {
+        const pal = { o: "#0f172a", k: b.k, f: b.k, s: b.s, t: b.t, c: b.c, e: b.e, g: "#0f172a", w: null, n: null };
+        sprites.bots[b.id] = [createSprite32(SWIMMER_0, pal), createSprite32(SWIMMER_1, pal)];
+      });
+
+      // =====================================================================
+      // 5. DÜKKAN EŞYALARI & LOCALSTORAGE KAYIT (+ KUPA LİGİ)
+      // =====================================================================
+      const SHOP_ITEMS = [
+        { id: "timeFreeze", icon: "⏱️", name: "Zaman Dondurucu", desc: "5 sn tüm engelleri ve düşmanları dondurur (Tuş: 1)", cost: 60 },
+        { id: "magnet", icon: "🧲", name: "Kiraz Mıknatısı", desc: "6 sn kiraz, bomba ve kalpleri çeker (Tuş: 2)", cost: 30 },
+        { id: "startShield", icon: "🛡️", name: "Başlangıç Kalkanı", desc: "Tura 3 sn kalkanla başlar / aktif kullan (Tuş: 3)", cost: 20 },
+        { id: "bombPack", icon: "📦", name: "+2 Bomba Paketi", desc: "Kullanınca hemen +2 donduran bomba verir (Tuş: 4)", cost: 15 },
+        { id: "potion", icon: "❤️", name: "+1 Can İksiri", desc: "Eksik canı +1 yeniler (Tuş: 5)", cost: 25 },
+        { id: "startSpeed", icon: "⚡", name: "Hız Başlangıcı", desc: "İlk 5 sn hız bonusu / aktif kullan (Tuş: 6)", cost: 15 }
+      ];
+
+      function getDefaultLeague() {
+        return [
+          { name: "Amiral Bora", trophies: 18, bestScore: 3450 },
+          { name: "Dalga Ece", trophies: 12, bestScore: 2820 },
+          { name: "Yunus Emre", trophies: 7, bestScore: 2150 },
+          { name: "Mercan Ada", trophies: 3, bestScore: 1480 }
+        ];
+      }
+
+      function getDefaultSave() {
+        return {
+          playerName: "Kaptan",
+          trophies: 0,
+          cherries: 0,
+          mapsCompleted: 0,
+          unlockedLevel: 1,
+          unlockedCostumes: ["classic_blue"],
+          selectedCostume: "classic_blue",
+          bestDistance: 0,
+          bestScore: 0,
+          bestTimedDistance: 0,
+          bestTimedScore: 0,
+          controlMode: "buttons",
+          mapTheme: "classic",
+          musicEnabled: true,
+          volume: 70,
+          muted: false,
+          autoStartItems: true,
+          inventory: { timeFreeze: 0, magnet: 0, startShield: 0, bombPack: 0, potion: 0, startSpeed: 0 },
+          league: getDefaultLeague()
+        };
+      }
+
+      let save = getDefaultSave();
+
+      function syncPlayerInLeague() {
+        if (!Array.isArray(save.league)) save.league = getDefaultLeague();
+        const myName = (save.playerName || "Kaptan").trim() || "Kaptan";
+        let entry = save.league.find((e) => e && e.isMe);
+        if (!entry) {
+          entry = { name: myName, trophies: save.trophies, bestScore: save.bestScore, isMe: true };
+          save.league.push(entry);
+        } else {
+          entry.name = myName;
+          entry.trophies = save.trophies;
+          entry.bestScore = Math.max(entry.bestScore || 0, save.bestScore);
+        }
+        save.league.sort((a, b) => (b.trophies - a.trophies) || (b.bestScore - a.bestScore));
+      }
+
+      function resetCorruptedSave() {
+        save = getDefaultSave();
+        syncPlayerInLeague();
+        try {
+          localStorage.removeItem(SAVE_KEY);
+          localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+        } catch (_) {}
+      }
+
+      function loadSave() {
+        save = getDefaultSave();
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            if (!p || typeof p !== "object" || Array.isArray(p)) {
+              resetCorruptedSave();
+            } else {
+              if (typeof p.playerName === "string") save.playerName = p.playerName.slice(0, 14);
+              if (typeof p.trophies === "number" && Number.isFinite(p.trophies)) save.trophies = Math.max(0, Math.floor(p.trophies));
+              if (typeof p.cherries === "number" && Number.isFinite(p.cherries)) save.cherries = Math.max(0, Math.floor(p.cherries));
+              if (typeof p.mapsCompleted === "number" && Number.isFinite(p.mapsCompleted)) save.mapsCompleted = Math.max(0, Math.floor(p.mapsCompleted));
+              if (typeof p.unlockedLevel === "number" && Number.isFinite(p.unlockedLevel)) save.unlockedLevel = Math.max(1, Math.floor(p.unlockedLevel));
+              if (typeof p.bestDistance === "number" && Number.isFinite(p.bestDistance)) save.bestDistance = Math.max(0, Math.floor(p.bestDistance));
+              if (typeof p.bestScore === "number" && Number.isFinite(p.bestScore)) save.bestScore = Math.max(0, Math.floor(p.bestScore));
+              if (typeof p.bestTimedDistance === "number" && Number.isFinite(p.bestTimedDistance)) save.bestTimedDistance = Math.max(0, Math.floor(p.bestTimedDistance));
+              if (typeof p.bestTimedScore === "number" && Number.isFinite(p.bestTimedScore)) save.bestTimedScore = Math.max(0, Math.floor(p.bestTimedScore));
+              if (p.controlMode === "buttons" || p.controlMode === "joystick") save.controlMode = p.controlMode;
+              if (p.mapTheme === "classic" || p.mapTheme === "sunset" || p.mapTheme === "night") save.mapTheme = p.mapTheme;
+              if (typeof p.musicEnabled === "boolean") save.musicEnabled = p.musicEnabled;
+              if (typeof p.autoStartItems === "boolean") save.autoStartItems = p.autoStartItems;
+              if (Array.isArray(p.unlockedCostumes)) {
+                save.unlockedCostumes = p.unlockedCostumes.filter((id) => typeof id === "string" && COSTUMES.some((c) => c.id === id));
+                if (!save.unlockedCostumes.includes("classic_blue")) save.unlockedCostumes.unshift("classic_blue");
+              }
+              if (typeof p.selectedCostume === "string" && save.unlockedCostumes.includes(p.selectedCostume)) {
+                save.selectedCostume = p.selectedCostume;
+              }
+              if (typeof p.volume === "number" && Number.isFinite(p.volume)) save.volume = Math.max(0, Math.min(100, Math.round(p.volume)));
+              if (typeof p.muted === "boolean") save.muted = p.muted;
+              if (p.inventory && typeof p.inventory === "object") {
+                Object.keys(save.inventory).forEach((k) => {
+                  if (typeof p.inventory[k] === "number" && Number.isFinite(p.inventory[k])) {
+                    save.inventory[k] = Math.max(0, Math.floor(p.inventory[k]));
+                  }
+                });
+              }
+              if (Array.isArray(p.league)) {
+                save.league = p.league.filter((r) => r && typeof r.name === "string" && typeof r.trophies === "number");
+              }
+            }
+          }
+        } catch (_) {
+          resetCorruptedSave();
+        }
+        syncPlayerInLeague();
+        audio.volume = save.volume;
+        audio.muted = save.muted;
+        audio.musicEnabled = save.musicEnabled;
+      }
+
+      function persistSave() {
+        try {
+          syncPlayerInLeague();
+          save.volume = Number.isFinite(audio.volume) ? Math.max(0, Math.min(100, Math.round(audio.volume))) : 70;
+          save.muted = Boolean(audio.muted);
+          save.musicEnabled = Boolean(audio.musicEnabled);
+          localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+        } catch (_) {}
+      }
+
+      // =====================================================================
+      // 6. DOM REFERANSLARI & KONTROLLER
+      // =====================================================================
+      const uiHeartsBar = document.getElementById("uiHeartsBar");
+      const uiBombs = document.getElementById("uiBombs");
+      const uiCherries = document.getElementById("uiCherries");
+      const uiPapers = document.getElementById("uiPapers");
+      const uiFuryBadge = document.getElementById("uiFuryBadge");
+      const uiModeBadge = document.getElementById("uiModeBadge");
+      const uiLevelTitle = document.getElementById("uiLevelTitle");
+      const uiTrophies = document.getElementById("uiTrophies");
+
+      const titleOverlay = document.getElementById("titleOverlay");
+      const playerNameInput = document.getElementById("playerNameInput");
+      const titleHeroCanvas = document.getElementById("titleHeroCanvas");
+      const titleTrophyBar = document.getElementById("titleTrophyBar");
+      const titleBestText = document.getElementById("titleBestText");
+      const titleCherries = document.getElementById("titleCherries");
+      const netStatusShort = document.getElementById("netStatusShort");
+
+      const levelsOverlay = document.getElementById("levelsOverlay");
+      const levelsSubtitle = document.getElementById("levelsSubtitle");
+      const levelGrid = document.getElementById("levelGrid");
+      const shopOverlay = document.getElementById("shopOverlay");
+      const shopCherries = document.getElementById("shopCherries");
+      const shopList = document.getElementById("shopList");
+      const btnToggleAutoStart = document.getElementById("btnToggleAutoStart");
+      const leagueOverlay = document.getElementById("leagueOverlay");
+      const leagueList = document.getElementById("leagueList");
+      const leagueJsonBox = document.getElementById("leagueJsonBox");
+      const netOverlay = document.getElementById("netOverlay");
+      const netStatusDetail = document.getElementById("netStatusDetail");
+      const netRoomInput = document.getElementById("netRoomInput");
+      const netUrlInput = document.getElementById("netUrlInput");
+
+      const settingsOverlay = document.getElementById("settingsOverlay");
+      const btnSettingsMainMenu = document.getElementById("btnSettingsMainMenu");
+      const wardrobeOverlay = document.getElementById("wardrobeOverlay");
+      const wardrobeList = document.getElementById("wardrobeList");
+      const mapOverlay = document.getElementById("mapOverlay");
+      const combinedMapCanvas = document.getElementById("combinedMapCanvas");
+      const mapUnlockMsg = document.getElementById("mapUnlockMsg");
+      const levelClearOverlay = document.getElementById("levelClearOverlay");
+      const clearTitle = document.getElementById("clearTitle");
+      const clearTrophyBox = document.getElementById("clearTrophyBox");
+      const clearRecordBadge = document.getElementById("clearRecordBadge");
+      const clearInfo = document.getElementById("clearInfo");
+      const btnNextLevel = document.getElementById("btnNextLevel");
+      const btnClearMenu = document.getElementById("btnClearMenu");
+      const gameOverOverlay = document.getElementById("gameOverOverlay");
+      const deathReasonBox = document.getElementById("deathReasonBox");
+      const gameOverStats = document.getElementById("gameOverStats");
+
+      const dpadBig = document.getElementById("dpadBig");
+      const joystickZone = document.getElementById("joystickZone");
+      const joystickKnob = document.getElementById("joystickKnob");
+      const btnCtrlButtons = document.getElementById("btnCtrlButtons");
+      const btnCtrlJoystick = document.getElementById("btnCtrlJoystick");
+
+      const volSlider = document.getElementById("volSlider");
+      const volText = document.getElementById("volText");
+      const btnMuteToggle = document.getElementById("btnMuteToggle");
+      const btnMusicToggle = document.getElementById("btnMusicToggle");
+      const btnBomb = document.getElementById("btnBomb");
+      const bombSubText = document.getElementById("bombSubText");
+
+      const qiTime = document.getElementById("qiTime");
+      const qiMag = document.getElementById("qiMag");
+      const qiShd = document.getElementById("qiShd");
+      const qiBmb = document.getElementById("qiBmb");
+      const qiPot = document.getElementById("qiPot");
+      const qiSpd = document.getElementById("qiSpd");
+
+      const keys = { w: false, a: false, s: false, d: false };
+      const joystick = { active: false, pointerId: null, x: 0, y: 0 };
+
+      // İsim Girişi (Sol Üst)
+      playerNameInput.addEventListener("input", () => {
+        save.playerName = playerNameInput.value.slice(0, 14);
+        persistSave();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA")) {
+          return;
+        }
+        const k = (e.key || "").toLowerCase();
+        if (k === "w" || k === "arrowup") keys.w = true;
+        if (k === "s" || k === "arrowdown") keys.s = true;
+        if (k === "a" || k === "arrowleft") keys.a = true;
+        if (k === "d" || k === "arrowright") keys.d = true;
+        if (e.code === "Space" || k === "e") {
+          if (game.started && !game.paused && !game.ended) {
+            e.preventDefault();
+            throwBomb();
+          }
+        }
+        if (game.started && !game.paused && !game.ended) {
+          if (k === "1") useShopItem("timeFreeze");
+          if (k === "2") useShopItem("magnet");
+          if (k === "3") useShopItem("startShield");
+          if (k === "4") useShopItem("bombPack");
+          if (k === "5") useShopItem("potion");
+          if (k === "6") useShopItem("startSpeed");
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        const k = (e.key || "").toLowerCase();
+        if (k === "w" || k === "arrowup") keys.w = false;
+        if (k === "s" || k === "arrowdown") keys.s = false;
+        if (k === "a" || k === "arrowleft") keys.a = false;
+        if (k === "d" || k === "arrowright") keys.d = false;
+      });
+
+      document.querySelectorAll(".dpad-btn").forEach((btn) => {
+        const keyName = btn.dataset.key;
+        if (!keyName) return;
+        const down = (e) => { e.preventDefault(); keys[keyName] = true; btn.classList.add("active"); };
+        const up = (e) => { e.preventDefault(); keys[keyName] = false; btn.classList.remove("active"); };
+        btn.addEventListener("pointerdown", down);
+        btn.addEventListener("pointerup", up);
+        btn.addEventListener("pointerleave", up);
+        btn.addEventListener("pointercancel", up);
+      });
+
+      function updateJoystickFromPointer(clientX, clientY) {
+        const rect = joystickZone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = Math.max(20, rect.width / 2 - 22);
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        joystick.x = dx / maxR;
+        joystick.y = -dy / maxR;
+        joystickKnob.style.transform = `translate(calc(-50% + ${Math.round(dx)}px), calc(-50% + ${Math.round(dy)}px))`;
+      }
+
+      function resetJoystick() {
+        joystick.active = false;
+        joystick.pointerId = null;
+        joystick.x = 0;
+        joystick.y = 0;
+        joystickKnob.style.transform = "translate(-50%, -50%)";
+      }
+
+      joystickZone.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        joystick.active = true;
+        joystick.pointerId = e.pointerId;
+        try { joystickZone.setPointerCapture(e.pointerId); } catch (_) {}
+        updateJoystickFromPointer(e.clientX, e.clientY);
+      });
+
+      joystickZone.addEventListener("pointermove", (e) => {
+        if (!joystick.active || e.pointerId !== joystick.pointerId) return;
+        e.preventDefault();
+        updateJoystickFromPointer(e.clientX, e.clientY);
+      });
+
+      const endJoy = (e) => {
+        if (e.pointerId === joystick.pointerId || !joystick.active) resetJoystick();
+      };
+      joystickZone.addEventListener("pointerup", endJoy);
+      joystickZone.addEventListener("pointercancel", endJoy);
+      joystickZone.addEventListener("lostpointercapture", resetJoystick);
+
+      function applyControlModeUI() {
+        const isJoy = save.controlMode === "joystick";
+        dpadBig.classList.toggle("hidden-mode", isJoy);
+        joystickZone.classList.toggle("active-mode", isJoy);
+        btnCtrlButtons.classList.toggle("active", !isJoy);
+        btnCtrlJoystick.classList.toggle("active", isJoy);
+        if (!isJoy) resetJoystick();
+      }
+
+      btnCtrlButtons.addEventListener("click", () => {
+        save.controlMode = "buttons";
+        applyControlModeUI();
+        persistSave();
+        sfx.cherry();
+      });
+
+      btnCtrlJoystick.addEventListener("click", () => {
+        save.controlMode = "joystick";
+        applyControlModeUI();
+        persistSave();
+        sfx.cherry();
+      });
+
+      document.querySelectorAll("[data-theme]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          save.mapTheme = btn.dataset.theme || "classic";
+          syncSettingsUI();
+          persistSave();
+          sfx.cherry();
+        });
+      });
+
+      btnBomb.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        throwBomb();
+      });
+
+      document.querySelectorAll(".qitem-btn").forEach((btn) => {
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          useShopItem(btn.dataset.item);
+        });
+      });
+
+      function syncSettingsUI() {
+        volSlider.value = audio.volume;
+        volText.textContent = `${audio.volume}%`;
+        btnMuteToggle.textContent = audio.muted ? "🔇 Sessiz" : "🔊 Açık";
+        btnMuteToggle.style.background = audio.muted ? "#b91c1c" : "#16a34a";
+        btnMuteToggle.style.borderColor = audio.muted ? "#f87171" : "#4ade80";
+
+        btnMusicToggle.textContent = audio.musicEnabled ? "🎵 Müzik: Açık" : "🎵 Müzik: Kapalı";
+        btnMusicToggle.style.background = audio.musicEnabled ? "#16a34a" : "#334155";
+        btnMusicToggle.style.borderColor = audio.musicEnabled ? "#4ade80" : "#64748b";
+
+        document.querySelectorAll("[data-theme]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.theme === save.mapTheme);
+        });
+
+        btnSettingsMainMenu.style.display = game.started ? "inline-block" : "none";
+        applyControlModeUI();
+      }
+
+      volSlider.addEventListener("input", () => {
+        initAudio();
+        audio.volume = parseInt(volSlider.value, 10) || 0;
+        if (audio.volume > 0 && audio.muted) audio.muted = false;
+        applyAudioVolume();
+        syncSettingsUI();
+        persistSave();
+      });
+
+      btnMuteToggle.addEventListener("click", () => {
+        initAudio();
+        audio.muted = !audio.muted;
+        applyAudioVolume();
+        syncSettingsUI();
+        persistSave();
+        if (!audio.muted) sfx.cherry();
+      });
+
+      btnMusicToggle.addEventListener("click", () => {
+        initAudio();
+        audio.musicEnabled = !audio.musicEnabled;
+        applyAudioVolume();
+        syncSettingsUI();
+        persistSave();
+        sfx.cherry();
+      });
+
+      function updateNetUI() {
+        const label = KaptanNet.mode === "ws"
+          ? `WS (${KaptanNet.roomCode})`
+          : KaptanNet.mode === "lan-sim"
+            ? `LAN: ${KaptanNet.roomCode}`
+            : "Offline";
+        netStatusShort.textContent = label;
+        netStatusDetail.textContent = `Mod: ${KaptanNet.mode.toUpperCase()} • Oda: ${KaptanNet.roomCode} • Durum: ${KaptanNet.connected ? "Bağlı" : "Yerel"}`;
+        document.querySelectorAll("[data-netmode]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.netmode === KaptanNet.mode);
+        });
+      }
+
+      document.getElementById("btnTitleNet").addEventListener("click", () => {
+        updateNetUI();
+        netOverlay.classList.add("open");
+      });
+
+      document.querySelectorAll("[data-netmode]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const m = btn.dataset.netmode;
+          if (m === "offline") KaptanNet.disconnect();
+          else if (m === "lan-sim") KaptanNet.connect("", netRoomInput.value, save.playerName);
+          else if (m === "ws") KaptanNet.connect(netUrlInput.value || "ws://localhost:8080", netRoomInput.value, save.playerName);
+          updateNetUI();
+        });
+      });
+
+      document.getElementById("btnNetConnect").addEventListener("click", () => {
+        KaptanNet.connect(netUrlInput.value, netRoomInput.value, save.playerName);
+        updateNetUI();
+        sfx.cherry();
+      });
+
+      document.getElementById("btnNetDisconnect").addEventListener("click", () => {
+        KaptanNet.disconnect();
+        updateNetUI();
+      });
+
+      document.getElementById("btnCloseNet").addEventListener("click", () => {
+        netOverlay.classList.remove("open");
+      });
+
+      function returnToMainMenu() {
+        settingsOverlay.classList.remove("open");
+        wardrobeOverlay.classList.remove("open");
+        levelsOverlay.classList.remove("open");
+        shopOverlay.classList.remove("open");
+        leagueOverlay.classList.remove("open");
+        netOverlay.classList.remove("open");
+        mapOverlay.classList.remove("open");
+        levelClearOverlay.classList.remove("open");
+        gameOverOverlay.classList.remove("open");
+        game.started = false;
+        game.paused = true;
+        game.ended = false;
+        keys.w = keys.a = keys.s = keys.d = false;
+        resetJoystick();
+        drawTitleHero();
+        updateHUD();
+        titleOverlay.classList.add("open");
+      }
+
+      btnSettingsMainMenu.addEventListener("click", returnToMainMenu);
+
+      function isModalOpen() {
+        return (
+          titleOverlay.classList.contains("open") ||
+          levelsOverlay.classList.contains("open") ||
+          shopOverlay.classList.contains("open") ||
+          leagueOverlay.classList.contains("open") ||
+          netOverlay.classList.contains("open") ||
+          settingsOverlay.classList.contains("open") ||
+          wardrobeOverlay.classList.contains("open") ||
+          mapOverlay.classList.contains("open") ||
+          levelClearOverlay.classList.contains("open") ||
+          gameOverOverlay.classList.contains("open")
+        );
+      }
+
+      function openSettings() {
+        syncSettingsUI();
+        game.paused = true;
+        settingsOverlay.classList.add("open");
+      }
+
+      document.getElementById("btnTitleSettings").addEventListener("click", openSettings);
+      document.getElementById("btnHudSettings").addEventListener("click", openSettings);
+      document.getElementById("btnCloseSettings").addEventListener("click", () => {
+        settingsOverlay.classList.remove("open");
+        if (game.started && !isModalOpen()) game.paused = false;
+      });
+
+      // Dükkan Ekranı
+      function renderShop() {
+        shopCherries.textContent = save.cherries;
+        btnToggleAutoStart.textContent = save.autoStartItems ? "Açık" : "Kapalı";
+        btnToggleAutoStart.style.background = save.autoStartItems ? "#16a34a" : "#334155";
+        btnToggleAutoStart.style.borderColor = save.autoStartItems ? "#4ade80" : "#64748b";
+
+        shopList.innerHTML = "";
+        SHOP_ITEMS.forEach((it) => {
+          const owned = save.inventory[it.id] || 0;
+          const card = document.createElement("div");
+          card.className = "list-card";
+
+          const left = document.createElement("div");
+          left.innerHTML = `
+            <div style="font-size:12px;font-weight:bold;">${it.icon} ${it.name} <span style="color:#fde047;">(x${owned})</span></div>
+            <div style="font-size:10px;color:#93c5fd;">${it.desc}</div>
+          `;
+
+          const btn = document.createElement("button");
+          btn.className = "btn-sm buy";
+          btn.textContent = `${it.cost} 🍒 Al`;
+          btn.onclick = () => {
+            if (save.cherries < it.cost) {
+              showToast(`Yetersiz Kiraz (${it.cost} 🍒)`, 1.3);
+              sfx.hurt();
+              return;
+            }
+            save.cherries -= it.cost;
+            save.inventory[it.id] = (save.inventory[it.id] || 0) + 1;
+            persistSave();
+            updateHUD();
+            drawTitleHero();
+            renderShop();
+            sfx.unlock();
+          };
+
+          card.appendChild(left);
+          card.appendChild(btn);
+          shopList.appendChild(card);
+        });
+      }
+
+      function openShop() {
+        game.paused = true;
+        renderShop();
+        shopOverlay.classList.add("open");
+      }
+
+      btnToggleAutoStart.addEventListener("click", () => {
+        save.autoStartItems = !save.autoStartItems;
+        persistSave();
+        renderShop();
+        sfx.cherry();
+      });
+
+      document.getElementById("btnTitleShop").addEventListener("click", openShop);
+      document.getElementById("btnHudShop").addEventListener("click", () => {
+        if (game.started && !game.ended) openShop();
+      });
+      document.getElementById("btnCloseShop").addEventListener("click", () => {
+        shopOverlay.classList.remove("open");
+        if (game.started && !isModalOpen()) game.paused = false;
+      });
+
+      // Kupa Ligi Ekranı & JSON Yedekleme
+      function renderLeague() {
+        syncPlayerInLeague();
+        leagueList.innerHTML = "";
+        save.league.forEach((row, idx) => {
+          const div = document.createElement("div");
+          div.className = `league-row ${row.isMe ? "me" : ""}`;
+          div.innerHTML = `
+            <span><strong>#${idx + 1}</strong> ${row.name}${row.isMe ? " (Sen)" : ""}</span>
+            <span>🏆 <strong>${row.trophies}</strong> • ⭐ ${row.bestScore || 0}</span>
+          `;
+          leagueList.appendChild(div);
+        });
+      }
+
+      document.getElementById("btnTitleLeague").addEventListener("click", () => {
+        renderLeague();
+        leagueOverlay.classList.add("open");
+      });
+      document.getElementById("btnCloseLeague").addEventListener("click", () => {
+        leagueOverlay.classList.remove("open");
+      });
+      document.getElementById("btnCopyJson").addEventListener("click", () => {
+        try {
+          const json = JSON.stringify(save);
+          leagueJsonBox.value = json;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(json).catch(() => {});
+          }
+          showToast("📋 JSON Yedek Hazır / Kopyalandı!", 1.4);
+          sfx.cherry();
+        } catch (_) {}
+      });
+      document.getElementById("btnImportJson").addEventListener("click", () => {
+        try {
+          const parsed = JSON.parse(leagueJsonBox.value.trim());
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Geçersiz JSON");
+          localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+          loadSave();
+          playerNameInput.value = save.playerName;
+          drawTitleHero();
+          renderLeague();
+          updateHUD();
+          sfx.unlock();
+          showToast("📥 Yedek Başarıyla Yüklendi!", 1.5);
+        } catch (_) {
+          sfx.hurt();
+          showToast("Geçersiz JSON verisi!", 1.5);
+        }
+      });
+
+      function drawTitleHero() {
+        const tctx = titleHeroCanvas.getContext("2d");
+        tctx.imageSmoothingEnabled = false;
+        tctx.clearRect(0, 0, 64, 64);
+        const spr = sprites.costumes[save.selectedCostume]?.[0] || sprites.costumes["classic_blue"]?.[0];
+        if (spr) tctx.drawImage(spr, 0, 0, 64, 64);
+        titleTrophyBar.textContent = `🏆 ${save.trophies} Kupa`;
+        titleBestText.textContent = `Rekor Skor: ${save.bestScore} • Rekor Mesafe: ${save.bestDistance} m`;
+        titleCherries.textContent = save.cherries;
+        playerNameInput.value = save.playerName;
+      }
+
+      function renderLevelSelector() {
+        levelGrid.innerHTML = "";
+        const maxDisplay = Math.max(12, save.unlockedLevel + 2);
+        levelsSubtitle.textContent = `Açık seviye: ${save.unlockedLevel} (Zorluk Tavanı: Sv.10) • Süreli Rekor: ${save.bestTimedScore}`;
+
+        for (let lvl = 1; lvl <= maxDisplay; lvl++) {
+          const unlocked = lvl <= save.unlockedLevel;
+          const card = document.createElement("button");
+          card.className = `lvl-card ${unlocked ? "" : "locked"} ${lvl === save.unlockedLevel ? "current" : ""}`;
+          card.disabled = !unlocked;
+
+          const shortTag = lvl === 4 ? "Disko🔥" : lvl >= 4 ? "Öfkeli🔥" : lvl <= 3 ? "Ferah" : "Karma";
+          card.innerHTML = unlocked
+            ? `<span>Seviye ${lvl}</span><span style="font-size:9px;color:#93c5fd;">${shortTag}</span>`
+            : `<span>🔒 Sv.${lvl}</span><span style="font-size:9px;">Kilitli</span>`;
+
+          if (unlocked) {
+            card.onclick = () => {
+              initAudio();
+              levelsOverlay.classList.remove("open");
+              titleOverlay.classList.remove("open");
+              startMode("normal", lvl);
+              sfx.cherry();
+            };
+          }
+          levelGrid.appendChild(card);
+        }
+      }
+
+      document.getElementById("btnTitleLevels").addEventListener("click", () => {
+        renderLevelSelector();
+        levelsOverlay.classList.add("open");
+      });
+      document.getElementById("btnCloseLevels").addEventListener("click", () => {
+        levelsOverlay.classList.remove("open");
+      });
+
+      document.getElementById("btnStartTimed").addEventListener("click", () => {
+        initAudio();
+        levelsOverlay.classList.remove("open");
+        titleOverlay.classList.remove("open");
+        startMode("timed", 1);
+        sfx.cherry();
+      });
+
+      document.getElementById("btnStartCherryHunt").addEventListener("click", () => {
+        initAudio();
+        levelsOverlay.classList.remove("open");
+        titleOverlay.classList.remove("open");
+        startMode("cherryHunt", 1);
+        sfx.cherry();
+      });
+
+      document.getElementById("btnStartBreaker").addEventListener("click", () => {
+        initAudio();
+        levelsOverlay.classList.remove("open");
+        titleOverlay.classList.remove("open");
+        startMode("breaker", 1);
+        sfx.cherry();
+      });
+
+      document.querySelectorAll(".free-diff-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          initAudio();
+          levelsOverlay.classList.remove("open");
+          titleOverlay.classList.remove("open");
+          startMode("free", 1, btn.dataset.free || "medium");
+          sfx.cherry();
+        });
+      });
+
+      function renderWardrobe() {
+        wardrobeList.innerHTML = "";
+        COSTUMES.forEach((c) => {
+          const unlocked = save.unlockedCostumes.includes(c.id);
+          const selected = save.selectedCostume === c.id;
+          const row = document.createElement("div");
+          row.className = `list-card ${selected ? "selected" : ""}`;
+
+          const left = document.createElement("div");
+          left.style.cssText = "display:flex;align-items:center;gap:8px;";
+          const thumb = document.createElement("canvas");
+          thumb.width = 32;
+          thumb.height = 32;
+          thumb.className = "mini-sprite";
+          const tctx = thumb.getContext("2d");
+          tctx.imageSmoothingEnabled = false;
+          const cspr = sprites.costumes[c.id]?.[0];
+          if (cspr) tctx.drawImage(cspr, 0, 0);
+
+          const info = document.createElement("div");
+          info.innerHTML = `<div style="font-size:12px;font-weight:bold;">${c.name}</div><div style="font-size:10px;color:#93c5fd;">${c.desc}</div>`;
+          left.appendChild(thumb);
+          left.appendChild(info);
+
+          const btn = document.createElement("button");
+          if (unlocked) {
+            btn.className = "btn-sm sel";
+            btn.textContent = selected ? "Seçili ✓" : "Seç";
+            if (selected) { btn.style.background = "#16a34a"; btn.style.borderColor = "#4ade80"; }
+            btn.onclick = () => {
+              save.selectedCostume = c.id;
+              persistSave();
+              drawTitleHero();
+              renderWardrobe();
+              sfx.cherry();
+            };
+          } else {
+            btn.className = "btn-sm buy";
+            btn.textContent = `🔒 ${c.cost} 🍒`;
+            btn.onclick = () => {
+              if (save.cherries < c.cost) {
+                showToast(`Yetersiz Kiraz (${c.cost} 🍒)`, 1.4);
+                sfx.hurt();
+                return;
+              }
+              save.cherries -= c.cost;
+              save.unlockedCostumes.push(c.id);
+              save.selectedCostume = c.id;
+              persistSave();
+              updateHUD();
+              drawTitleHero();
+              renderWardrobe();
+              sfx.unlock();
+            };
+          }
+
+          row.appendChild(left);
+          row.appendChild(btn);
+          wardrobeList.appendChild(row);
+        });
+      }
+
+      function openWardrobe() {
+        game.paused = true;
+        renderWardrobe();
+        wardrobeOverlay.classList.add("open");
+      }
+
+      document.getElementById("btnTitleWardrobe").addEventListener("click", openWardrobe);
+      document.getElementById("btnWardrobe").addEventListener("click", () => {
+        if (game.started && !game.ended) openWardrobe();
+      });
+      document.getElementById("btnCloseWardrobe").addEventListener("click", () => {
+        wardrobeOverlay.classList.remove("open");
+        if (game.started && !isModalOpen()) game.paused = false;
+      });
+      document.getElementById("btnCloseMap").addEventListener("click", () => {
+        mapOverlay.classList.remove("open");
+        if (game.started && !isModalOpen()) game.paused = false;
+      });
+
+      document.getElementById("btnStart").addEventListener("click", () => {
+        initAudio();
+        titleOverlay.classList.remove("open");
+        startMode("normal", save.unlockedLevel || 1);
+        sfx.cherry();
+      });
+
+      document.getElementById("btnHudRestart").addEventListener("click", () => {
+        if (!game.started) return;
+        restartCurrentLevel();
+      });
+
+      btnNextLevel.addEventListener("click", () => {
+        levelClearOverlay.classList.remove("open");
+        if (game.mode === "normal") {
+          game.level += 1;
+          if (game.level > save.unlockedLevel) {
+            save.unlockedLevel = game.level;
+            persistSave();
+          }
+          setupLevel();
+        } else {
+          setupLevel();
+        }
+      });
+
+      btnClearMenu.addEventListener("click", returnToMainMenu);
+
+      document.getElementById("btnRetry").addEventListener("click", () => {
+        gameOverOverlay.classList.remove("open");
+        restartCurrentLevel();
+      });
+
+      document.getElementById("btnBackTitle").addEventListener("click", returnToMainMenu);
+
+      // =====================================================================
+      // 7. 10 TASARLANMIŞ BÖLÜM + LEVEL 10 TAVAN + YENİ MOD DÜZENLERİ
+      // =====================================================================
+      const LEVEL_NAMES = [
+        "",
+        "Sv.1: Klasik Kulvar",
+        "Sv.2: Dar Geçit",
+        "Sv.3: Nişancı Hattı",
+        "Sv.4: Disko Havuzu",
+        "Sv.5: Çift Akıntı",
+        "Sv.6: Ada Labirenti",
+        "Sv.7: İskele Nişancısı",
+        "Sv.8: Fırtına Anaforu",
+        "Sv.9: Kaos Parkuru",
+        "Sv.10: Kaptan Finali"
+      ];
+
+      function getLevelName(lvl, mode, freeDiff) {
+        if (mode === "timed") return "⏱️ Süreli Mod (60 sn)";
+        if (mode === "cherryHunt") return "🪙 Kiraz Avı";
+        if (mode === "breaker") return "🛡️ Engel Kıran";
+        if (mode === "free") {
+          const map = { easy: "Kolay", medium: "Orta", hard: "Zor" };
+          return `🏖️ Serbest (${map[freeDiff] || "Orta"})`;
+        }
+        if (lvl <= 10 && LEVEL_NAMES[lvl]) return LEVEL_NAMES[lvl];
+        return `Sv.${lvl}: Sonsuz Havuz`;
+      }
+
+      function createSeededRng(seed) {
+        let s = (seed * 9301 + 49297) % 233280;
+        return () => {
+          s = (s * 9301 + 49297) % 233280;
+          return s / 233280;
+        };
+      }
+
+      function buildLevelLayout(lvl, finishDist, mode) {
+        const obs = [];
+        const currents = [];
+        const boosters = [];
+        const isLan = KaptanNet.mode !== "offline";
+        const useSeed = isLan || lvl >= 11 || mode !== "normal";
+        const seedVal = isLan ? KaptanNet.getRoomSeed() + lvl : (mode === "normal" ? lvl : lvl * 77 + mode.length * 13);
+        const rng = useSeed ? createSeededRng(seedVal) : Math.random;
+
+        const maxY = finishDist - 220;
+        const capLvl = Math.min(lvl, 10);
+        const diffSpeedMult = mode === "timed" ? 1.15 : Math.pow(1.1, Math.max(0, capLvl - 1));
+
+        const addBoost = (laneIdx, y) => {
+          if (y < maxY) boosters.push({ x: LANES[laneIdx], y, w: 46, h: 64 });
+        };
+
+        if (mode === "breaker") {
+          // Engel Kıran Modu: Bol kırılabilir duba & engel + bol hızlandırıcı
+          for (let y = 280; y <= maxY; y += 170) {
+            const lA = Math.floor(rng() * 5);
+            const lB = (lA + 2) % 5;
+            obs.push({ kind: "buoy", x: LANES[lA], y, w: 34, h: 34, vx: 0 });
+            obs.push({ kind: "buoy", x: LANES[lB], y: y + 70, w: 34, h: 34, vx: 0 });
+          }
+          for (let y = 600; y <= maxY; y += 720) addBoost(2, y);
+          return { obs, currents, boosters };
+        }
+
+        if (mode === "cherryHunt") {
+          // Kiraz Avı Modu: Ferah engeller, kiraz toplamaya odaklı
+          for (let y = 420; y <= maxY; y += 380) {
+            obs.push({ kind: "buoy", x: LANES[Math.floor(rng() * 5)], y, w: 32, h: 32, vx: 0 });
+          }
+          for (let y = 780; y <= maxY; y += 850) addBoost(Math.floor(rng() * 5), y);
+          return { obs, currents, boosters };
+        }
+
+        if (mode === "normal" && !isLan && lvl === 1) {
+          for (let y = 440; y <= maxY; y += 440) {
+            const l = (Math.floor(y / 440) * 2) % 5;
+            obs.push({ kind: "buoy", x: LANES[l], y, w: 32, h: 32, vx: 0 });
+          }
+          for (let y = 850; y <= maxY; y += 900) addBoost(2, y);
+        } else if (mode === "normal" && !isLan && lvl === 2) {
+          let left = true;
+          for (let y = 420; y <= maxY; y += 420) {
+            obs.push({ kind: "island", x: left ? LANES[1] + 20 : LANES[3] - 20, y, w: 62, h: 38, vx: 0 });
+            left = !left;
+          }
+          currents.push({ x: LANES[0], yStart: 450, yEnd: Math.min(maxY, 1300), vy: -20 });
+          currents.push({ x: LANES[4], yStart: 1500, yEnd: maxY, vy: -20 });
+          for (let y = 950; y <= maxY; y += 950) addBoost(2, y);
+        } else if (mode === "normal" && !isLan && lvl === 3) {
+          for (let y = 420; y <= maxY; y += 410) {
+            const isLeft = Math.floor(y / 410) % 2 === 0;
+            obs.push({ kind: "wall", x: isLeft ? POOL_LEFT + 32 : POOL_RIGHT - 32, y, w: 56, h: 36, vx: 0 });
+          }
+          for (let y = 780; y <= maxY; y += 920) addBoost(2, y);
+        } else if (mode === "normal" && !isLan && lvl === 4) {
+          const mvSpeed = Math.min(180, 74 * diffSpeedMult);
+          for (let y = 380; y <= maxY; y += 350) {
+            const dir = Math.floor(y / 350) % 2 === 0 ? 1 : -1;
+            obs.push({ kind: "moving", x: W / 2, y, w: 52, h: 34, vx: dir * mvSpeed });
+          }
+          for (let y = 700; y <= maxY; y += 800) addBoost((Math.floor(y / 800) % 3) + 1, y);
+        } else if (mode === "normal" && !isLan && lvl === 5) {
+          for (let y = 360; y <= maxY; y += 320) {
+            const lA = Math.floor(y / 320) % 5;
+            obs.push({ kind: "buoy", x: LANES[lA], y, w: 34, h: 34, vx: 0 });
+            obs.push({ kind: "buoy", x: LANES[(lA + 3) % 5], y: y + 120, w: 34, h: 34, vx: 0 });
+          }
+          currents.push({ x: LANES[1], yStart: 350, yEnd: Math.floor(maxY * 0.5), vy: -35 });
+          currents.push({ x: LANES[3], yStart: Math.floor(maxY * 0.5) + 100, yEnd: maxY, vy: -35 });
+          for (let y = 820; y <= maxY; y += 850) addBoost(2, y);
+        } else if (mode === "normal" && !isLan && lvl === 6) {
+          const mvSpeed = Math.min(200, 76 * diffSpeedMult);
+          for (let y = 360; y <= maxY; y += 340) {
+            const idx = Math.floor(y / 340);
+            if (idx % 2 === 0) {
+              obs.push({ kind: "island", x: LANES[1], y, w: 64, h: 40, vx: 0 });
+              obs.push({ kind: "island", x: LANES[3], y, w: 64, h: 40, vx: 0 });
+            } else {
+              obs.push({ kind: "moving", x: W / 2, y, w: 54, h: 34, vx: (idx % 4 === 1 ? 1 : -1) * mvSpeed });
+            }
+          }
+          for (let y = 680; y <= maxY; y += 880) addBoost(2, y);
+        } else if (mode === "normal" && !isLan && lvl === 7) {
+          for (let y = 350; y <= maxY; y += 310) {
+            obs.push({ kind: "wall", x: POOL_LEFT + 32, y, w: 54, h: 38, vx: 0 });
+            obs.push({ kind: "wall", x: POOL_RIGHT - 32, y: y + 150, w: 54, h: 38, vx: 0 });
+            obs.push({ kind: "buoy", x: LANES[2], y: y + 75, w: 34, h: 34, vx: 0 });
+          }
+          for (let y = 850; y <= maxY; y += 900) addBoost(1, y);
+        } else if (mode === "normal" && !isLan && lvl === 8) {
+          const mvSpeed = Math.min(210, 72 * diffSpeedMult);
+          currents.push({ x: LANES[0], yStart: 300, yEnd: maxY, vy: -42 });
+          currents.push({ x: LANES[4], yStart: 300, yEnd: maxY, vy: -42 });
+          for (let y = 340; y <= maxY; y += 300) {
+            const dir = Math.floor(y / 300) % 2 === 0 ? 1 : -1;
+            obs.push({ kind: "moving", x: LANES[2], y, w: 56, h: 34, vx: dir * mvSpeed });
+          }
+          for (let y = 750; y <= maxY; y += 820) addBoost(2, y);
+        } else if (mode === "normal" && !isLan && lvl === 9) {
+          const mvSpeed = Math.min(220, 74 * diffSpeedMult);
+          for (let y = 320; y <= maxY; y += 280) {
+            const step = Math.floor(y / 280);
+            if (step % 3 === 0) {
+              obs.push({ kind: "island", x: LANES[step % 5], y, w: 66, h: 40, vx: 0 });
+            } else if (step % 3 === 1) {
+              obs.push({ kind: "buoy", x: LANES[1], y, w: 34, h: 34, vx: 0 });
+              obs.push({ kind: "buoy", x: LANES[3], y, w: 34, h: 34, vx: 0 });
+            } else {
+              obs.push({ kind: "moving", x: W / 2, y, w: 56, h: 34, vx: (step % 2 === 0 ? 1 : -1) * mvSpeed });
+            }
+          }
+          for (let y = 650; y <= maxY; y += 850) addBoost(Math.floor(y / 850) % 5, y);
+        } else if (mode === "normal" && !isLan && lvl === 10) {
+          const mvSpeed = Math.min(230, 75 * diffSpeedMult);
+          for (let y = 320; y <= maxY; y += 270) {
+            const s = Math.floor(y / 270);
+            obs.push({ kind: "wall", x: s % 2 === 0 ? POOL_LEFT + 32 : POOL_RIGHT - 32, y, w: 54, h: 38, vx: 0 });
+            obs.push({ kind: "moving", x: W / 2, y: y + 130, w: 54, h: 34, vx: (s % 2 === 0 ? 1 : -1) * mvSpeed });
+          }
+          currents.push({ x: LANES[2], yStart: 500, yEnd: maxY - 200, vy: -38 });
+          for (let y = 750; y <= maxY; y += 800) addBoost(1, y);
+        } else {
+          const mvSpeed = Math.min(230, 82 * diffSpeedMult);
+          const stepY = mode === "timed" ? 280 : 275;
+          for (let y = 320; y <= maxY; y += stepY) {
+            const roll = rng();
+            if (roll < 0.3) {
+              const lane = Math.floor(rng() * 5);
+              obs.push({ kind: "buoy", x: LANES[lane], y, w: 34, h: 34, vx: 0 });
+              obs.push({ kind: "buoy", x: LANES[(lane + 2) % 5], y: y + 95, w: 34, h: 34, vx: 0 });
+            } else if (roll < 0.58) {
+              const cx = POOL_LEFT + 70 + rng() * (POOL_WIDTH - 140);
+              obs.push({ kind: "island", x: cx, y, w: 66, h: 40, vx: 0 });
+            } else if (roll < 0.8) {
+              const isL = rng() < 0.5;
+              obs.push({ kind: "wall", x: isL ? POOL_LEFT + 32 : POOL_RIGHT - 32, y, w: 54, h: 38, vx: 0 });
+            } else {
+              const dir = rng() < 0.5 ? 1 : -1;
+              obs.push({ kind: "moving", x: W / 2, y, w: 54, h: 34, vx: dir * mvSpeed });
+            }
+          }
+          for (let y = 500; y < maxY - 300; y += 1400) {
+            currents.push({ x: LANES[Math.floor(rng() * 5)], yStart: y, yEnd: y + 850, vy: -34 });
+          }
+          for (let y = 720; y <= maxY; y += 820) {
+            addBoost(Math.floor(rng() * 5), y);
+          }
+        }
+
+        return { obs, currents, boosters };
+      }
+
+      // =====================================================================
+      // 8. OYUN DURUMU, MİNİ GÖREV, ZAMAN DONDURUCU & MIKNATIS
+      // =====================================================================
+      function createDefaultPlayer() {
+        return {
+          x: LANES[2],
+          y: 0,
+          vx: 0,
+          vy: 0,
+          invulnTimer: 0,
+          shieldTimer: 0,
+          boostTimer: 0,
+          magnetTimer: 0,
+          freezeTimer: 0,
+          knockTimer: 0,
+          anim: 0,
+          finished: false,
+          finishTime: null,
+          finishRank: null
+        };
+      }
+
+      const game = {
+        started: false,
+        paused: true,
+        ended: false,
+        mode: "normal", // "normal" | "timed" | "free" | "cherryHunt" | "breaker"
+        freeDiff: "medium",
+        timeLeft: 60,
+        level: 1,
+        finishDist: BASE_FINISH_DIST,
+        finishCount: 0,
+        lives: 3,
+        bombs: 0,
+        levelPapers: 0,
+        levelMaxY: 0,
+        levelMeters: 0,
+        levelCherries: 0,
+        levelBrokenObstacles: 0,
+        levelBombsThrown: 0,
+        levelTime: 0,
+        bombCd: 0,
+        timeFreezeTimer: 0, // 5 sn Zaman Dondurucu
+        furyTideY: -260,
+        time: 0,
+        cameraY: 0,
+        quest: null,
+        player: createDefaultPlayer(),
+        bots: [],
+        obstacles: [],
+        currents: [],
+        boosters: [],
+        sharks: [],
+        snipers: [],
+        thrownBombs: [],
+        botBombs: [],
+        items: [],
+        foam: [],
+        particles: [],
+        sharkTimer: 2.0,
+        sniperTimer: 2.8,
+        toastText: "",
+        toastTimer: 0
+      };
+
+      function createMiniQuest() {
+        const pool = [
+          { id: "cherries", label: "8 Kiraz Topla", target: 8, progress: 0, done: false },
+          { id: "meters", label: "100 m Yüz", target: 100, progress: 0, done: false },
+          { id: "breaker", label: "1 Engel Kır", target: 1, progress: 0, done: false },
+          { id: "bomb", label: "1 Bomba At", target: 1, progress: 0, done: false }
+        ];
+        return pool[Math.floor(Math.random() * pool.length)];
+      }
+
+      function updateMiniQuest() {
+        const q = game.quest;
+        if (!q || q.done) return;
+        if (q.id === "cherries") q.progress = game.levelCherries;
+        else if (q.id === "meters") q.progress = game.levelMeters;
+        else if (q.id === "breaker") q.progress = game.levelBrokenObstacles;
+        else if (q.id === "bomb") q.progress = game.levelBombsThrown;
+
+        if (q.progress >= q.target) {
+          q.progress = q.target;
+          q.done = true;
+          save.cherries += 10;
+          persistSave();
+          sfx.unlock();
+          showToast(`🎯 Görev Tamam: ${q.label}! +10 🍒`, 2.0);
+        }
+      }
+
+      function useShopItem(itemId) {
+        if (!game.started || game.paused || game.ended) return;
+        const p = game.player;
+        if (!p) return;
+        const count = save.inventory[itemId] || 0;
+        if (count <= 0) {
+          showToast("Envanterde yok! (🛒 Dükkan'dan al)", 1.1);
+          return;
+        }
+
+        if (itemId === "timeFreeze") {
+          save.inventory.timeFreeze -= 1;
+          game.timeFreezeTimer = 5.0; // 5 sn tüm engeller & düşmanlar donar
+          sfx.timeFreeze();
+          showToast("⏱️ ZAMAN DURDU! (5 sn)", 1.8);
+        } else if (itemId === "magnet") {
+          save.inventory.magnet -= 1;
+          p.magnetTimer = 6.0; // 6 sn kiraz, bomba, kalp çeker
+          sfx.magnet();
+          showToast("🧲 KİRAZ MIKNATISI! (6 sn)", 1.6);
+        } else if (itemId === "startShield") {
+          save.inventory.startShield -= 1;
+          p.shieldTimer = Math.max(p.shieldTimer, 3.0);
+          sfx.shield();
+          showToast("🛡️ KALKAN AKTİF! (3 sn)", 1.4);
+        } else if (itemId === "bombPack") {
+          save.inventory.bombPack -= 1;
+          game.bombs += 2;
+          sfx.bombPickup();
+          showToast("📦 +2 Bomba Eklendi!", 1.3);
+        } else if (itemId === "potion") {
+          if (game.lives >= 3) {
+            showToast("Canın zaten dolu (3/3)!", 1.1);
+            return;
+          }
+          save.inventory.potion -= 1;
+          game.lives = Math.min(3, game.lives + 1);
+          sfx.heart();
+          showToast("❤️ +1 Can Yenilendi!", 1.3);
+        } else if (itemId === "startSpeed") {
+          save.inventory.startSpeed -= 1;
+          p.boostTimer = Math.max(p.boostTimer, 5.0);
+          sfx.boost();
+          showToast("⚡ HIZ ARTIŞI! (5 sn)", 1.4);
+        }
+
+        persistSave();
+        updateHUD();
+      }
+
+      function startMode(mode, lvl = 1, freeDiff = "medium") {
+        game.mode = mode;
+        game.freeDiff = freeDiff;
+        game.started = true;
+        game.level = Math.max(1, lvl);
+        setupLevel();
+      }
+
+      function restartCurrentLevel() {
+        game.started = true;
+        setupLevel();
+        sfx.cherry();
+      }
+
+      function setupLevel() {
+        game.paused = false;
+        game.ended = false;
+        game.lives = 3;
+        game.bombs = 0;
+        game.levelPapers = 0;
+        game.levelMaxY = 0;
+        game.levelMeters = 0;
+        game.levelCherries = 0;
+        game.levelBrokenObstacles = 0;
+        game.levelBombsThrown = 0;
+        game.levelTime = 0;
+        game.finishCount = 0;
+        game.timeFreezeTimer = 0;
+        game.timeLeft = 60.0;
+        game.furyTideY = -260;
+
+        // Level 10 Zorluk & Mesafe Tavanı
+        const capLevel = Math.min(game.level, 10);
+
+        if (game.mode === "timed") {
+          game.finishDist = 20000;
+        } else if (game.mode === "cherryHunt" || game.mode === "breaker") {
+          game.finishDist = 2600;
+        } else if (game.mode === "free") {
+          game.finishDist = 2600;
+        } else {
+          game.finishDist = Math.round(BASE_FINISH_DIST * Math.pow(1.15, capLevel - 1));
+        }
+
+        game.sharks = [];
+        game.snipers = [];
+        game.thrownBombs = [];
+        game.botBombs = [];
+        game.items = [];
+        game.foam = [];
+        game.particles = [];
+        game.bombCd = 0;
+
+        const built = buildLevelLayout(game.level, game.finishDist, game.mode);
+        game.obstacles = built.obs || [];
+        game.currents = built.currents || [];
+        game.boosters = built.boosters || [];
+
+        const diffMult = game.mode === "timed"
+          ? 1.25
+          : game.mode === "free"
+            ? (game.freeDiff === "easy" ? 0.7 : game.freeDiff === "hard" ? 1.3 : 1.0)
+            : Math.pow(1.1, Math.max(0, capLevel - 1));
+
+        game.sharkTimer = Math.max(0.45, 2.3 / diffMult);
+        game.sniperTimer = Math.max(0.95, 3.0 / diffMult);
+
+        game.player = createDefaultPlayer();
+
+        // Başlangıç Dükkan Eşyalarını Otomatik Uygula (varsa ve açıksa)
+        if (save.autoStartItems) {
+          if (save.inventory.startShield > 0) {
+            save.inventory.startShield -= 1;
+            game.player.shieldTimer = 3.0;
+          }
+          if (save.inventory.startSpeed > 0) {
+            save.inventory.startSpeed -= 1;
+            game.player.boostTimer = 5.0;
+          }
+          persistSave();
+        }
+
+        const botScale = game.mode === "timed"
+          ? 1.15
+          : game.mode === "free"
+            ? (game.freeDiff === "easy" ? 0.8 : game.freeDiff === "hard" ? 1.2 : 1.0)
+            : Math.pow(1.05, Math.max(0, capLevel - 1));
+
+        const lanNames = KaptanNet.mode !== "offline"
+          ? [`[${KaptanNet.roomCode}] Ada`, `[${KaptanNet.roomCode}] Can`, `[${KaptanNet.roomCode}] Efe`, `[${KaptanNet.roomCode}] Ela`]
+          : null;
+
+        game.bots = BOT_CONFIGS.map((cfg, idx) => ({
+          id: cfg.id,
+          name: lanNames ? lanNames[idx] : cfg.name,
+          homeX: LANES[cfg.lane],
+          x: LANES[cfg.lane],
+          targetX: LANES[cfg.lane],
+          y: 0,
+          speed: (144 + idx * 5) * botScale,
+          catchup: false,
+          snagTimer: 0,
+          snagCooldown: 0,
+          freezeTimer: 0,
+          bombRollTimer: 10.0,
+          cherriesCollected: 0,
+          anim: idx * 1.2,
+          weaveTimer: 0.9 + Math.random(),
+          finished: false,
+          finishTime: null,
+          finishRank: null
+        }));
+
+        game.quest = createMiniQuest();
+        game.cameraY = 0;
+        spawnLevelItems();
+
+        if (game.mode === "timed") showToast("⏱️ SÜRELİ MOD: 60 SN!", 2.0);
+        else if (game.mode === "cherryHunt") showToast("🪙 KİRAZ AVI! En Çok Kirazı Topla!", 2.0);
+        else if (game.mode === "breaker") showToast("🛡️ ENGEL KIRAN! Kalkanla Parçala!", 2.0);
+        else showToast(game.mode === "normal" && game.level >= 4 ? `🔥 ÖFKELİ MOD! ${getLevelName(game.level, game.mode, game.freeDiff)}` : getLevelName(game.level, game.mode, game.freeDiff), 2.1);
+
+        updateHUD();
+      }
+
+      function isPositionClear(x, y) {
+        if (!Array.isArray(game.obstacles)) return true;
+        return !game.obstacles.some((o) => o && Math.abs(x - o.x) < o.w / 2 + 24 && Math.abs(y - o.y) < o.h / 2 + 24);
+      }
+
+      function spawnLevelItems() {
+        const left = POOL_LEFT + 28;
+        const right = POOL_RIGHT - 28;
+        const span = right - left;
+        const maxSpawnY = game.finishDist - 120;
+
+        const placeItem = (type, y) => {
+          for (let tries = 0; tries < 8; tries++) {
+            const x = left + Math.random() * span;
+            if (isPositionClear(x, y)) {
+              game.items.push({ type, x, y, bob: Math.random() * Math.PI * 2, collected: false });
+              return;
+            }
+          }
+          game.items.push({ type, x: LANES[2], y: y + 36, bob: Math.random() * Math.PI * 2, collected: false });
+        };
+
+        // Kirazlar (Kiraz Avı modunda 2 kat sık!)
+        const cherryStep = game.mode === "cherryHunt" ? 80 : 165;
+        for (let y = 140; y < maxSpawnY; y += cherryStep) {
+          placeItem("cherry", y + (Math.random() - 0.5) * 35);
+        }
+
+        // Kağıtlar
+        const paperStep = Math.max(360, (maxSpawnY - 220) / Math.max(5, Math.floor(game.finishDist / 480)));
+        for (let y = 240; y < maxSpawnY; y += paperStep) {
+          placeItem("paper", y + (Math.random() - 0.5) * 35);
+        }
+
+        // Bombalar
+        const bombStep = Math.max(420, (maxSpawnY - 200) / Math.max(4, Math.floor(game.finishDist / 580)));
+        for (let y = 180; y < maxSpawnY; y += bombStep) {
+          placeItem("bomb", y + (Math.random() - 0.5) * 35);
+        }
+
+        // Kalkanlar (Engel Kıran modunda çok sık!)
+        const shieldStep = game.mode === "breaker" ? 420 : 1100;
+        for (let y = 380; y < maxSpawnY; y += shieldStep) {
+          placeItem("shield", y);
+        }
+
+        // Toplanabilir Kalp (Can) öğesi
+        for (let y = 860; y < maxSpawnY; y += 1250) {
+          placeItem("heart", y);
+        }
+      }
+
+      function throwBomb() {
+        const p = game.player;
+        if (!p || !game.started || game.paused || game.ended) return;
+        if (p.freezeTimer > 0) return;
+        if (game.bombs <= 0 || game.bombCd > 0) return;
+
+        game.bombs -= 1;
+        game.bombCd = 0.45;
+        game.levelBombsThrown += 1;
+        updateMiniQuest();
+
+        let vx = 0;
+        let vy = 360;
+        let bestBot = null;
+        let bestDist = 420;
+        game.bots.forEach((b) => {
+          if (!b || b.finished || b.freezeTimer > 0) return;
+          const dy = b.y - p.y;
+          const d = Math.hypot(b.x - p.x, dy);
+          if (dy > -90 && d < bestDist) {
+            bestDist = d;
+            bestBot = b;
+          }
+        });
+        if (bestBot) {
+          const ang = Math.atan2(bestBot.y - p.y, bestBot.x - p.x);
+          vx = Math.cos(ang) * 370;
+          vy = Math.sin(ang) * 370;
+        }
+
+        game.thrownBombs.push({ x: p.x, y: p.y + 18, vx, vy, life: 0.9 });
+        sfx.bombThrow();
+        updateHUD();
+      }
+
+      function spawnShark() {
+        const fromLeft = Math.random() < 0.5;
+        const sy = 120 + Math.random() * 440;
+        const wy = game.cameraY + (H - 180 - sy);
+        if (wy < 90 || wy > game.finishDist - 60) return;
+
+        const capLevel = Math.min(game.level, 10);
+        const diffMult = game.mode === "timed"
+          ? 1.2
+          : game.mode === "free"
+            ? (game.freeDiff === "easy" ? 0.8 : game.freeDiff === "hard" ? 1.25 : 1.0)
+            : Math.pow(1.1, Math.max(0, capLevel - 1));
+
+        const baseSpd = (game.mode === "normal" && capLevel <= 3) ? 120 : 145;
+        const spd = Math.min(340, (baseSpd + Math.random() * 35) * diffMult);
+
+        game.sharks.push({
+          fromLeft,
+          x: fromLeft ? -48 : W + 48,
+          y: wy,
+          vx: fromLeft ? spd : -spd,
+          warnTimer: (game.mode === "normal" && capLevel <= 3) ? 1.05 : 0.8,
+          active: false,
+          anim: 0
+        });
+      }
+
+      function spawnSniper() {
+        const p = game.player;
+        if (!p) return;
+        const onLeft = Math.random() < 0.5;
+        const wy = Math.min(game.finishDist - 70, p.y + 180 + Math.random() * 140);
+        const capLevel = Math.min(game.level, 10);
+        const diffMult = game.mode === "timed" ? 1.15 : Math.pow(1.1, Math.max(0, capLevel - 1));
+        const aimTime = (game.mode === "normal" && capLevel === 3)
+          ? 1.65
+          : Math.max(0.85, 1.5 / Math.sqrt(diffMult));
+        game.snipers.push({
+          onLeft,
+          x: onLeft ? 15 : W - 15,
+          y: wy,
+          aimTimer: aimTime,
+          lockTime: 0.45,
+          targetX: p.x,
+          targetY: p.y,
+          fired: false,
+          fadeTimer: 0.35
+        });
+      }
+
+      // Korunan getFinalRank() mantığı
+      function getFinalRank() {
+        const p = game.player;
+        if (!p) return 1;
+
+        if (game.mode === "cherryHunt") {
+          const all = [{ isPlayer: true, c: game.levelCherries, y: p.y }];
+          game.bots.forEach((b) => { if (b) all.push({ isPlayer: false, c: b.cherriesCollected || 0, y: b.y }); });
+          all.sort((a, b) => (b.c - a.c) || (b.y - a.y));
+          const i = all.findIndex((x) => x.isPlayer);
+          return i >= 0 ? i + 1 : 1;
+        }
+
+        const racers = [{
+          isPlayer: true,
+          finished: Boolean(p.finished),
+          finishTime: p.finishTime,
+          finishRank: p.finishRank,
+          y: Number.isFinite(p.y) ? p.y : 0
+        }];
+
+        if (Array.isArray(game.bots)) {
+          game.bots.forEach((b) => {
+            if (!b) return;
+            racers.push({
+              isPlayer: false,
+              finished: Boolean(b.finished),
+              finishTime: b.finishTime,
+              finishRank: b.finishRank,
+              y: Number.isFinite(b.y) ? b.y : 0
+            });
+          });
+        }
+
+        racers.sort((a, b) => {
+          if (a.finished !== b.finished) return a.finished ? -1 : 1;
+          if (a.finished && b.finished) {
+            const ta = Number.isFinite(a.finishTime) ? a.finishTime : Infinity;
+            const tb = Number.isFinite(b.finishTime) ? b.finishTime : Infinity;
+            if (ta !== tb) return ta - tb;
+            const ra = Number.isFinite(a.finishRank) ? a.finishRank : Infinity;
+            const rb = Number.isFinite(b.finishRank) ? b.finishRank : Infinity;
+            if (ra !== rb) return ra - rb;
+          }
+          return b.y - a.y;
+        });
+
+        const idx = racers.findIndex((r) => r.isPlayer);
+        return idx >= 0 ? idx + 1 : 1;
+      }
+
+      function calculateLevelScore() {
+        const rank = getFinalRank();
+        const distScore = game.levelMeters * 15;
+        const rankBonus = (6 - rank) * 80;
+        const lifeBonus = game.lives * 60;
+        const cherryBonus = game.levelCherries * 15;
+        const breakBonus = game.levelBrokenObstacles * 40;
+        return distScore + rankBonus + lifeBonus + cherryBonus + breakBonus;
+      }
+
+      function hurtPlayer(reasonName, labelToast, kx = 0, ky = -100) {
+        const p = game.player;
+        if (!p || p.invulnTimer > 0 || p.finished || game.ended) return;
+
+        if (p.shieldTimer > 0 || game.timeFreezeTimer > 0) {
+          p.invulnTimer = 0.25;
+          spawnParticles(p.x, p.y, "#38bdf8", 8);
+          return;
+        }
+
+        game.lives = Math.max(0, game.lives - 1);
+        p.invulnTimer = 0.8;
+        p.knockTimer = 0.22;
+        p.vx = kx;
+        p.vy = ky;
+
+        spawnParticles(p.x, p.y, "#ef4444", 12);
+        sfx.hurt();
+        updateHUD();
+
+        if (game.lives <= 0) {
+          triggerGameOver(reasonName);
+        } else {
+          showToast(`${labelToast} -1 Can (${game.lives}/3)`, 1.3);
+        }
+      }
+
+      function triggerGameOver(deathReason) {
+        game.ended = true;
+        game.paused = true;
+        const currentScore = calculateLevelScore();
+
+        if (game.mode === "timed") {
+          if (currentScore > save.bestTimedScore) save.bestTimedScore = currentScore;
+          if (game.levelMeters > save.bestTimedDistance) save.bestTimedDistance = game.levelMeters;
+        } else {
+          if (currentScore > save.bestScore) save.bestScore = currentScore;
+          if (game.levelMeters > save.bestDistance) save.bestDistance = game.levelMeters;
+        }
+        persistSave();
+
+        deathReasonBox.textContent = `Ölüm Sebebi: ${deathReason}`;
+        gameOverStats.innerHTML = `
+          <div>Gidilen Mesafe: <strong style="color:#38bdf8;">${game.levelMeters} m</strong></div>
+          <div>Skor: <strong style="color:#fde047;">${currentScore}</strong></div>
+          <div>Rekor Mesafe: <strong>${game.mode === "timed" ? save.bestTimedDistance : save.bestDistance} m</strong> • Rekor Skor: <strong>${game.mode === "timed" ? save.bestTimedScore : save.bestScore}</strong></div>
+        `;
+        gameOverOverlay.classList.add("open");
+      }
+
+      function spawnParticles(x, y, color, count = 8) {
+        for (let i = 0; i < count; i++) {
+          game.particles.push({
+            x, y,
+            vx: (Math.random() - 0.5) * 110,
+            vy: (Math.random() - 0.5) * 110,
+            size: Math.random() < 0.5 ? 4 : 6,
+            life: 0.35 + Math.random() * 0.25,
+            color
+          });
+        }
+      }
+
+      function showToast(msg, dur = 1.6) {
+        game.toastText = msg;
+        game.toastTimer = dur;
+      }
+
+      function drawCombinedMap() {
+        const mctx = combinedMapCanvas.getContext("2d");
+        mctx.imageSmoothingEnabled = false;
+        mctx.fillStyle = "#0ea5e9";
+        mctx.fillRect(0, 0, 128, 128);
+        mctx.fillStyle = "#d97706";
+        mctx.fillRect(10, 10, 108, 108);
+        mctx.fillStyle = "#fef3c7";
+        mctx.fillRect(14, 14, 100, 100);
+        mctx.fillStyle = "#38bdf8";
+        mctx.fillRect(24, 24, 34, 34);
+        mctx.fillStyle = "#22c55e";
+        mctx.fillRect(68, 68, 34, 32);
+        mctx.fillStyle = "#92400e";
+        for (let i = 0; i < 8; i++) mctx.fillRect(36 + i * 7, 46 + Math.round(Math.sin(i * 0.8) * 8), 4, 4);
+        mctx.fillStyle = "#dc2626";
+        for (let d = 0; d < 16; d++) {
+          mctx.fillRect(82 + d, 30 + d, 4, 4);
+          mctx.fillRect(98 - d, 30 + d, 4, 4);
+        }
+        mctx.fillStyle = "rgba(146,64,14,0.55)";
+        mctx.fillRect(63, 10, 2, 108);
+        mctx.fillRect(10, 63, 108, 2);
+        if (sprites.cherry) mctx.drawImage(sprites.cherry, 18, 78, 28, 28);
+      }
+
+      function completeMap() {
+        game.levelPapers = 0;
+        save.mapsCompleted += 1;
+        const locked = COSTUMES.find((c) => !save.unlockedCostumes.includes(c.id));
+        if (locked) {
+          save.unlockedCostumes.push(locked.id);
+          save.selectedCostume = locked.id;
+          mapUnlockMsg.textContent = `🎁 Yeni Kostüm Açıldı: ${locked.name}!`;
+        } else {
+          save.cherries += 15;
+          mapUnlockMsg.textContent = "Tüm kostümler açık! +15 🍒 Bonus!";
+        }
+        persistSave();
+        updateHUD();
+        drawTitleHero();
+        drawCombinedMap();
+        game.paused = true;
+        mapOverlay.classList.add("open");
+        sfx.unlock();
+      }
+
+      function renderHudHearts() {
+        const canvases = uiHeartsBar.querySelectorAll("canvas.heart-px");
+        canvases.forEach((hc, idx) => {
+          const hctx = hc.getContext("2d");
+          hctx.imageSmoothingEnabled = false;
+          hctx.clearRect(0, 0, 16, 16);
+          const spr = idx < game.lives ? sprites.heartFull16 : sprites.heartEmpty16;
+          if (spr) hctx.drawImage(spr, 0, 0, 16, 16);
+        });
+      }
+
+      function updateQuickBarUI() {
+        const map = [
+          ["timeFreeze", qiTime],
+          ["magnet", qiMag],
+          ["startShield", qiShd],
+          ["bombPack", qiBmb],
+          ["potion", qiPot],
+          ["startSpeed", qiSpd]
+        ];
+        map.forEach(([id, el]) => {
+          const cnt = save.inventory[id] || 0;
+          el.textContent = cnt;
+          const btn = el.parentElement;
+          if (btn) btn.classList.toggle("empty", cnt <= 0);
+        });
+      }
+
+      function updateHUD() {
+        renderHudHearts();
+        uiBombs.textContent = game.bombs;
+        uiCherries.textContent = save.cherries;
+        uiPapers.textContent = `${game.levelPapers}/4`;
+        uiTrophies.textContent = save.trophies;
+
+        const rank = getFinalRank();
+        if (game.mode === "timed") {
+          uiModeBadge.textContent = `⏱️${Math.ceil(game.timeLeft)}s • ${rank}/5`;
+        } else if (game.mode === "normal") {
+          uiModeBadge.textContent = `Sv.${game.level} • ${rank}/5`;
+        } else {
+          uiModeBadge.textContent = `${rank}/5`;
+        }
+
+        uiLevelTitle.textContent = getLevelName(game.level, game.mode, game.freeDiff);
+        uiFuryBadge.classList.toggle("active", game.mode === "normal" && game.level >= 4);
+
+        if (game.bombs > 0) {
+          btnBomb.classList.remove("empty");
+          bombSubText.textContent = `${game.bombs} ADET (Space/E)`;
+        } else {
+          btnBomb.classList.add("empty");
+          bombSubText.textContent = "YERDEN TOPLA";
+        }
+        updateQuickBarUI();
+      }
+
+      function update(dt) {
+        if (!game.started || game.paused || game.ended) return;
+
+        const p = game.player;
+        if (!p) return;
+
+        game.time += dt;
+        game.levelTime += dt;
+        if (game.toastTimer > 0) game.toastTimer -= dt;
+        if (game.bombCd > 0) game.bombCd = Math.max(0, game.bombCd - dt);
+
+        if (game.mode === "timed") {
+          game.timeLeft = Math.max(0, game.timeLeft - dt);
+          if (game.timeLeft <= 0) {
+            onTimedModeEnd();
+            return;
+          }
+        }
+
+        if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+        if (p.shieldTimer > 0) p.shieldTimer = Math.max(0, p.shieldTimer - dt);
+        if (p.boostTimer > 0) p.boostTimer = Math.max(0, p.boostTimer - dt);
+        if (p.magnetTimer > 0) p.magnetTimer = Math.max(0, p.magnetTimer - dt);
+        if (p.freezeTimer > 0) p.freezeTimer = Math.max(0, p.freezeTimer - dt);
+        if (p.knockTimer > 0) p.knockTimer = Math.max(0, p.knockTimer - dt);
+
+        const timeFrozen = game.timeFreezeTimer > 0;
+        if (timeFrozen) {
+          game.timeFreezeTimer = Math.max(0, game.timeFreezeTimer - dt);
+        }
+
+        // Hareketli engeller (Zaman Dondurucu aktifken donar!)
+        if (!timeFrozen) {
+          game.obstacles.forEach((o) => {
+            if (!o) return;
+            if (o.vx !== 0) {
+              o.x += o.vx * dt;
+              if (o.x - o.w / 2 < POOL_LEFT + 6) {
+                o.x = POOL_LEFT + 6 + o.w / 2;
+                o.vx = Math.abs(o.vx);
+              } else if (o.x + o.w / 2 > POOL_RIGHT - 6) {
+                o.x = POOL_RIGHT - 6 - o.w / 2;
+                o.vx = -Math.abs(o.vx);
+              }
+            }
+          });
+        }
+
+        let curVy = 0;
+        if (!timeFrozen) {
+          game.currents.forEach((cur) => {
+            if (!cur) return;
+            if (p.y >= cur.yStart && p.y <= cur.yEnd && Math.abs(p.x - cur.x) < 38) {
+              curVy += cur.vy;
+            }
+          });
+        }
+
+        game.boosters.forEach((bs) => {
+          if (!bs) return;
+          if (Math.abs(p.x - bs.x) < bs.w / 2 + 12 && Math.abs(p.y - bs.y) < bs.h / 2 + 12) {
+            if (p.boostTimer < 1.2) {
+              p.boostTimer = 1.6;
+              sfx.boost();
+              spawnParticles(p.x, p.y - 12, "#fde047", 8);
+              showToast("⚡ HIZLANDIRICI!", 0.9);
+            }
+          }
+        });
+
+        // Oyuncu hareketi (Zaman dondurucuda bile serbestçe yüzebilir!)
+        if (!p.finished) {
+          let ix = 0;
+          let iy = 0;
+          if (p.freezeTimer <= 0 && p.knockTimer <= 0) {
+            if (keys.a) ix -= 1;
+            if (keys.d) ix += 1;
+            if (keys.w) iy += 1;
+            if (keys.s) iy -= 1;
+            if (joystick.active) {
+              ix += joystick.x;
+              iy += joystick.y;
+            }
+          }
+
+          const inputLen = Math.hypot(ix, iy);
+          if (inputLen > 1) { ix /= inputLen; iy /= inputLen; }
+
+          const furySpeedBonus = (game.mode === "normal" && game.level >= 4) ? 1.08 : 1.0;
+          const boostMult = p.boostTimer > 0 ? 1.55 : 1.0;
+          const tvx = ix * 184 * furySpeedBonus * boostMult;
+          const tvy = (iy >= 0 ? iy * 188 : iy * 126) * furySpeedBonus * boostMult + curVy;
+
+          if (p.freezeTimer > 0) {
+            p.vx *= 0.8;
+            p.vy *= 0.8;
+          } else {
+            p.vx += (tvx - p.vx) * Math.min(1, dt * 10);
+            p.vy += (tvy - p.vy) * Math.min(1, dt * 10);
+          }
+
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+
+          p.x = Math.max(POOL_LEFT + 20, Math.min(POOL_RIGHT - 20, p.x));
+          p.y = Math.max(-20, p.y);
+
+          if (p.boostTimer > 0 && Math.random() < 0.75) {
+            game.foam.push({ x: p.x + (Math.random() - 0.5) * 16, y: p.y - 24, life: 0.45 });
+          }
+
+          // Engel çarpışma kontrolü (Zaman Dondurucu aktifse hasar almaz, serbest geçer!)
+          const pHalf = 16;
+          for (let i = game.obstacles.length - 1; i >= 0; i--) {
+            const o = game.obstacles[i];
+            if (!o) { game.obstacles.splice(i, 1); continue; }
+            const dx = p.x - o.x;
+            const dy = p.y - o.y;
+            const overlapX = (o.w / 2 + pHalf) - Math.abs(dx);
+            const overlapY = (o.h / 2 + pHalf) - Math.abs(dy);
+            if (overlapX > 0 && overlapY > 0) {
+              if (p.shieldTimer > 0) {
+                game.levelBrokenObstacles += 1;
+                updateMiniQuest();
+                spawnParticles(o.x, o.y, "#fde047", 14);
+                spawnParticles(o.x, o.y, "#38bdf8", 10);
+                sfx.smash();
+                showToast("🛡️ Engel Yok Edildi!", 0.9);
+                game.obstacles.splice(i, 1);
+              } else if (!timeFrozen) {
+                if (overlapX < overlapY) {
+                  const dirX = dx >= 0 ? 1 : -1;
+                  p.x += dirX * overlapX;
+                  hurtPlayer("Engel", "🚧 Engel!", dirX * 140, -60);
+                } else {
+                  const dirY = dy >= 0 ? 1 : -1;
+                  p.y += dirY * overlapY;
+                  hurtPlayer("Engel", "🚧 Engel!", 0, dirY * 140);
+                }
+                if (game.ended || game.paused) return;
+              }
+            }
+          }
+
+          // Öfkeli Mod (Seviye 4+, Level 10 tavanlı; Zaman Dondurucuda durur)
+          if (!timeFrozen && game.mode === "normal" && game.level >= 4) {
+            const capLvl = Math.min(game.level, 10);
+            const diffMult = Math.pow(1.1, capLvl - 4);
+            const tideSpeed = Math.min(165, 72 * diffMult);
+            game.furyTideY += tideSpeed * dt;
+            if (p.y - game.furyTideY > 380) game.furyTideY = p.y - 380;
+            if (p.y <= game.furyTideY + 12) {
+              p.y = game.furyTideY + 32;
+              hurtPlayer("Öfke Dalgası", "🔥 Öfke Dalgası!", 0, 150);
+              if (game.ended || game.paused) return;
+            }
+          }
+
+          if (p.y > game.levelMaxY) {
+            game.levelMaxY = p.y;
+            game.levelMeters = Math.floor(game.levelMaxY / PX_PER_METER);
+            updateMiniQuest();
+          }
+
+          const mag = Math.hypot(p.vx, p.vy);
+          if (mag > 18 && p.knockTimer <= 0 && p.freezeTimer <= 0) {
+            p.anim += dt * (4 + mag * 0.03);
+            if (Math.random() < 0.28) {
+              game.foam.push({ x: p.x + (Math.random() - 0.5) * 12, y: p.y - 20, life: 0.4 });
+            }
+          }
+
+          if (game.mode !== "timed" && p.y >= game.finishDist) {
+            p.y = game.finishDist;
+            p.finished = true;
+            if (p.finishTime === null) {
+              p.finishTime = game.levelTime;
+              game.finishCount += 1;
+              p.finishRank = game.finishCount;
+            }
+            onLevelCleared();
+            return;
+          }
+        }
+
+        game.cameraY += (p.y - game.cameraY) * Math.min(1, dt * 8);
+        KaptanNet.sendState({ y: Math.round(p.y), x: Math.round(p.x), meters: game.levelMeters });
+
+        // 4 Bot (Zaman Dondurucu aktifse tamamen donar!)
+        if (!timeFrozen) {
+          game.bots.forEach((b) => {
+            if (!b || b.finished) return;
+            if (b.freezeTimer > 0) {
+              b.freezeTimer = Math.max(0, b.freezeTimer - dt);
+              return;
+            }
+
+            if (b.snagTimer > 0) b.snagTimer = Math.max(0, b.snagTimer - dt);
+            if (b.snagCooldown > 0) b.snagCooldown = Math.max(0, b.snagCooldown - dt);
+
+            if (p.y > b.y + 40) b.catchup = true;
+            else if (b.y >= p.y - 4) b.catchup = false;
+
+            b.weaveTimer -= dt;
+            if (b.weaveTimer <= 0) {
+              b.weaveTimer = 1.0 + Math.random() * 1.3;
+              b.targetX = Math.max(POOL_LEFT + 22, Math.min(POOL_RIGHT - 22, b.homeX + (Math.random() - 0.5) * 56));
+            }
+
+            game.obstacles.forEach((o) => {
+              if (!o) return;
+              if (o.y > b.y && o.y - b.y < 65 && Math.abs(o.x - b.x) < o.w / 2 + 16) {
+                if (Math.random() < 0.04) {
+                  b.targetX = b.x < o.x ? Math.max(POOL_LEFT + 22, o.x - o.w / 2 - 24) : Math.min(POOL_RIGHT - 22, o.x + o.w / 2 + 24);
+                }
+              }
+            });
+
+            const catchupMult = b.catchup ? 1.22 : 1.0;
+            const snagMult = b.snagTimer > 0 ? 0.28 : 1.0;
+
+            b.x += Math.sign(b.targetX - b.x) * Math.min(Math.abs(b.targetX - b.x), 85 * dt);
+            b.y += b.speed * catchupMult * snagMult * dt;
+            b.anim += dt * (b.snagTimer > 0 ? 3 : 8);
+
+            // Kiraz Avı modunda botlar da yakın kirazları toplayabilir
+            if (game.mode === "cherryHunt") {
+              game.items.forEach((it) => {
+                if (it && !it.collected && it.type === "cherry" && Math.abs(b.x - it.x) < 22 && Math.abs(b.y - it.y) < 22) {
+                  it.collected = true;
+                  b.cherriesCollected = (b.cherriesCollected || 0) + 1;
+                }
+              });
+            }
+
+            for (let i = 0; i < game.obstacles.length; i++) {
+              const o = game.obstacles[i];
+              if (!o) continue;
+              const dx = b.x - o.x;
+              const dy = b.y - o.y;
+              const ox = (o.w / 2 + 15) - Math.abs(dx);
+              const oy = (o.h / 2 + 15) - Math.abs(dy);
+              if (ox > 0 && oy > 0) {
+                const slideDir = dx >= 0 ? 1 : -1;
+                b.x = Math.max(POOL_LEFT + 20, Math.min(POOL_RIGHT - 20, b.x + slideDir * Math.min(ox, 12)));
+                b.targetX = slideDir > 0 ? Math.min(POOL_RIGHT - 24, o.x + o.w / 2 + 26) : Math.max(POOL_LEFT + 24, o.x - o.w / 2 - 26);
+
+                if (b.snagCooldown <= 0) {
+                  b.snagTimer = 0.6 + Math.random() * 0.5;
+                  b.snagCooldown = 2.2;
+                  spawnParticles(b.x, b.y, "#e0f2fe", 6);
+                  game.foam.push({ x: b.x, y: b.y, life: 0.45 });
+                }
+              }
+            }
+
+            if (b.snagTimer > 0 && Math.random() < 0.45) {
+              game.foam.push({ x: b.x + (Math.random() - 0.5) * 14, y: b.y - 14, life: 0.35 });
+            } else if (Math.random() < 0.16) {
+              game.foam.push({ x: b.x + (Math.random() - 0.5) * 10, y: b.y - 20, life: 0.35 });
+            }
+
+            // Bot 10 sn'de bir zar atarak %20 ihtimalle HASARSIZ donduran bomba atar
+            b.bombRollTimer -= dt;
+            if (b.bombRollTimer <= 0) {
+              b.bombRollTimer = 10.0;
+              if (Math.abs(b.y - p.y) < 420 && Math.random() < 0.20) {
+                const ang = Math.atan2(p.y - b.y, p.x - b.x);
+                game.botBombs.push({
+                  x: b.x,
+                  y: b.y,
+                  vx: Math.cos(ang) * 245,
+                  vy: Math.sin(ang) * 245,
+                  life: 1.5
+                });
+                sfx.bombThrow();
+              }
+            }
+
+            if (game.mode !== "timed" && b.y >= game.finishDist) {
+              b.y = game.finishDist;
+              b.finished = true;
+              if (b.finishTime === null) {
+                b.finishTime = game.levelTime;
+                game.finishCount += 1;
+                b.finishRank = game.finishCount;
+              }
+            }
+          });
+        }
+
+        // Oyuncu Bombaları (Botları 3 sn dondurur)
+        for (let i = game.thrownBombs.length - 1; i >= 0; i--) {
+          const bm = game.thrownBombs[i];
+          if (!bm) { game.thrownBombs.splice(i, 1); continue; }
+          bm.x += bm.vx * dt;
+          bm.y += bm.vy * dt;
+          bm.life -= dt;
+
+          let hit = false;
+          game.bots.forEach((b) => {
+            if (b && !b.finished && Math.hypot(b.x - bm.x, b.y - bm.y) < 32) hit = true;
+          });
+
+          if (hit || bm.life <= 0) {
+            let froze = 0;
+            game.bots.forEach((b) => {
+              if (b && !b.finished && Math.hypot(b.x - bm.x, b.y - bm.y) < 68) {
+                b.freezeTimer = 3.0;
+                froze += 1;
+                spawnParticles(b.x, b.y, "#38bdf8", 14);
+              }
+            });
+            spawnParticles(bm.x, bm.y, "#e0f2fe", 14);
+            sfx.bombFreeze();
+            if (froze > 0) showToast(`❄️ ${froze} Rakip 3 sn Dondu!`, 1.4);
+            game.thrownBombs.splice(i, 1);
+          }
+        }
+
+        // Bot Bombaları: KESİNLİKLE can götürmez! Sadece 2 sn dondurur ve uyarı gösterir!
+        if (!timeFrozen) {
+          for (let i = game.botBombs.length - 1; i >= 0; i--) {
+            const bbm = game.botBombs[i];
+            if (!bbm) { game.botBombs.splice(i, 1); continue; }
+            bbm.x += bbm.vx * dt;
+            bbm.y += bbm.vy * dt;
+            bbm.life -= dt;
+
+            if (!p.finished && Math.hypot(p.x - bbm.x, p.y - bbm.y) < 28) {
+              spawnParticles(bbm.x, bbm.y, "#a855f7", 12);
+              sfx.bombFreeze();
+              if (p.shieldTimer > 0) {
+                showToast("🛡️ Kalkan Bot Bombasını Engelledi!", 1.2);
+              } else {
+                p.freezeTimer = 2.0; // Sadece 2 sn dondurur, can götürmez!
+                showToast("❄️ BOT BOMBASI! 2 sn DONDUN! (Hasarsız)", 1.9);
+              }
+              game.botBombs.splice(i, 1);
+              continue;
+            }
+            if (bbm.life <= 0) game.botBombs.splice(i, 1);
+          }
+        }
+
+        // Düşman Doğurma & Güncelleme (Zaman Dondurucu aktifken tamamen durur!)
+        if (!timeFrozen) {
+          const capLevel = Math.min(game.level, 10);
+          const diffMult = game.mode === "timed"
+            ? 1.2
+            : game.mode === "free"
+              ? (game.freeDiff === "easy" ? 0.65 : game.freeDiff === "hard" ? 1.28 : 1.0)
+              : Math.pow(1.1, Math.max(0, capLevel - 1));
+
+          if (game.mode === "timed" || game.mode === "free" || game.mode === "cherryHunt" || game.mode === "breaker" || game.level !== 3) {
+            game.sharkTimer -= dt;
+            if (game.sharkTimer <= 0) {
+              spawnShark();
+              const baseInt = (game.mode === "normal" && capLevel <= 3) ? 2.55 - (capLevel - 1) * 0.2 : 2.15 / diffMult;
+              game.sharkTimer = Math.max(0.45, baseInt) + Math.random() * 0.55;
+            }
+          }
+
+          if (game.mode === "timed" || (game.mode === "free" && game.freeDiff === "hard") || (game.mode === "normal" && (game.level === 3 || game.level >= 5))) {
+            game.sniperTimer -= dt;
+            if (game.sniperTimer <= 0) {
+              spawnSniper();
+              const baseSnip = (game.mode === "normal" && capLevel === 3) ? 3.2 : 2.9 / diffMult;
+              game.sniperTimer = Math.max(0.95, baseSnip) + Math.random() * 0.65;
+            }
+          }
+
+          for (let i = game.sharks.length - 1; i >= 0; i--) {
+            const s = game.sharks[i];
+            if (!s) { game.sharks.splice(i, 1); continue; }
+            s.anim += dt * 9;
+            if (!s.active) {
+              s.warnTimer -= dt;
+              if (s.warnTimer <= 0) s.active = true;
+            } else {
+              s.x += s.vx * dt;
+              if (!p.finished && Math.abs(p.x - s.x) < 28 && Math.abs(p.y - s.y) < 19) {
+                hurtPlayer("Köpekbalığı", "🦈 Köpekbalığı!", Math.sign(s.vx) * 180, -100);
+                if (game.ended || game.paused) return;
+              }
+              if ((s.vx > 0 && s.x > W + 70) || (s.vx < 0 && s.x < -70)) {
+                game.sharks.splice(i, 1);
+              }
+            }
+          }
+
+          for (let i = game.snipers.length - 1; i >= 0; i--) {
+            const sn = game.snipers[i];
+            if (!sn) { game.snipers.splice(i, 1); continue; }
+            if (!sn.fired) {
+              sn.aimTimer -= dt;
+              if (sn.aimTimer > sn.lockTime) {
+                sn.targetX += (p.x - sn.targetX) * Math.min(1, dt * 5);
+                sn.targetY += (p.y - sn.targetY) * Math.min(1, dt * 5);
+              }
+              if (sn.aimTimer <= 0) {
+                sn.fired = true;
+                sfx.sniper();
+                spawnParticles(sn.targetX, sn.targetY, "#fde047", 10);
+                if (!p.finished && Math.hypot(p.x - sn.targetX, p.y - sn.targetY) < 25) {
+                  hurtPlayer("Keskin Nişancı", "🎯 Keskin Nişancı!", sn.onLeft ? 150 : -150, -90);
+                  if (game.ended || game.paused) return;
+                }
+              }
+            } else {
+              sn.fadeTimer -= dt;
+              if (sn.fadeTimer <= 0) game.snipers.splice(i, 1);
+            }
+          }
+        }
+
+        // Kiraz Mıknatısı (6 sn) + Toplanabilir Öğeler (Kiraz, Kağıt, Bomba, Kalkan, Kalp)
+        for (let i = 0; i < game.items.length; i++) {
+          const it = game.items[i];
+          if (!it || it.collected) continue;
+
+          if (p.magnetTimer > 0 && (it.type === "cherry" || it.type === "bomb" || it.type === "heart")) {
+            const d = Math.hypot(p.x - it.x, p.y - it.y);
+            if (d < 165 && d > 1) {
+              it.x += ((p.x - it.x) / d) * 260 * dt;
+              it.y += ((p.y - it.y) / d) * 260 * dt;
+            }
+          }
+
+          if (Math.abs(p.x - it.x) < 28 && Math.abs(p.y - it.y) < 28) {
+            it.collected = true;
+            if (it.type === "cherry") {
+              save.cherries += 1;
+              game.levelCherries += 1;
+              persistSave();
+              spawnParticles(it.x, it.y, "#ff3b5c", 8);
+              sfx.cherry();
+              updateMiniQuest();
+            } else if (it.type === "heart") {
+              if (game.lives < 3) {
+                game.lives = Math.min(3, game.lives + 1);
+                spawnParticles(it.x, it.y, "#ef4444", 12);
+                sfx.heart();
+                showToast("❤️ +1 Can Toplandı!", 1.2);
+              } else {
+                save.cherries += 5;
+                persistSave();
+                spawnParticles(it.x, it.y, "#fde047", 12);
+                sfx.cherry();
+                showToast("❤️ Can Dolu! +5 🍒 Bonus!", 1.2);
+              }
+            } else if (it.type === "bomb") {
+              game.bombs += 1;
+              spawnParticles(it.x, it.y, "#38bdf8", 10);
+              sfx.bombPickup();
+              showToast(`💣 Bomba Toplandı (${game.bombs})`, 1.0);
+            } else if (it.type === "shield") {
+              p.shieldTimer = 3.0;
+              spawnParticles(it.x, it.y, "#60a5fa", 14);
+              sfx.shield();
+              showToast("🛡️ Kalkan Aktif! (3 sn)", 1.3);
+            } else if (it.type === "paper") {
+              game.levelPapers += 1;
+              spawnParticles(it.x, it.y, "#fde047", 10);
+              sfx.paper();
+              if (game.levelPapers >= 4) {
+                completeMap();
+                return;
+              } else {
+                showToast(`📄 Kağıt (${game.levelPapers}/4)`, 1.1);
+              }
+            }
+          }
+        }
+
+        // Köpük & Parçacıklar
+        for (let i = game.foam.length - 1; i >= 0; i--) {
+          const f = game.foam[i];
+          if (!f) { game.foam.splice(i, 1); continue; }
+          f.life -= dt;
+          if (f.life <= 0) game.foam.splice(i, 1);
+        }
+        for (let i = game.particles.length - 1; i >= 0; i--) {
+          const pt = game.particles[i];
+          if (!pt) { game.particles.splice(i, 1); continue; }
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) game.particles.splice(i, 1);
+        }
+
+        updateHUD();
+      }
+
+      function onLevelCleared() {
+        game.ended = true;
+        game.paused = true;
+        const rank = getFinalRank();
+        const levelScore = calculateLevelScore();
+
+        // Kupa: normal modda 1:+2, 2:+1, 3:0, 4:0, 5:-1; Serbest Mod'da kupa düşürmez!
+        let trophyDelta = 0;
+        if (game.mode === "normal") {
+          const trophyTable = { 1: 2, 2: 1, 3: 0, 4: 0, 5: -1 };
+          trophyDelta = trophyTable[rank] ?? 0;
+          save.trophies = Math.max(0, save.trophies + trophyDelta);
+        }
+        const deltaStr = trophyDelta > 0 ? `+${trophyDelta}` : `${trophyDelta}`;
+
+        // Sıralamaya Göre Kiraz Ödülü: 1:+20, 2:+15, 3:+10, 4:+5, 5:+2
+        const cherryRewardTable = { 1: 20, 2: 15, 3: 10, 4: 5, 5: 2 };
+        const reward = cherryRewardTable[rank] ?? 2;
+        save.cherries += reward;
+
+        const prevBest = save.bestScore;
+        const isNewRecord = levelScore > prevBest;
+        if (isNewRecord) save.bestScore = levelScore;
+        if (game.levelMeters > save.bestDistance) save.bestDistance = game.levelMeters;
+        if (game.mode === "normal" && game.level + 1 > save.unlockedLevel) {
+          save.unlockedLevel = game.level + 1;
+        }
+
+        persistSave();
+        updateHUD();
+
+        const modeHeader = game.mode === "normal" ? `Seviye ${game.level}` : getLevelName(game.level, game.mode, game.freeDiff);
+        clearTitle.textContent = rank === 1 ? `🏆 ${modeHeader} — 1. Oldun!` : `🏁 ${modeHeader} — ${rank}. Sıra`;
+        clearTrophyBox.textContent = game.mode === "normal"
+          ? `🏆 ${save.trophies} (${deltaStr}) • +${reward} 🍒 Kiraz`
+          : `🏆 ${save.trophies} (Serbest) • +${reward} 🍒 Kiraz`;
+        clearRecordBadge.textContent = isNewRecord ? `🎉 Yeni Rekor! (${levelScore})` : `Mevcut Rekor: ${prevBest}`;
+        clearRecordBadge.className = `record-badge ${isNewRecord ? "new-rec" : ""}`;
+
+        if (game.mode === "normal") {
+          btnNextLevel.textContent = "Sonraki Seviye ➔";
+          btnClearMenu.style.display = "none";
+        } else {
+          btnNextLevel.textContent = "↻ Tekrar Oyna";
+          btnClearMenu.style.display = "inline-block";
+        }
+
+        clearInfo.innerHTML = `
+          <div>Sıralama: <strong style="color:#4ade80;">${rank}/5</strong> • Mesafe: <strong style="color:#38bdf8;">${game.levelMeters} m</strong></div>
+          <div>Bölüm Skoru: <strong style="color:#fde047;">${levelScore}</strong> • Can: <strong>${game.lives}/3 ❤️</strong></div>
+          ${game.mode === "cherryHunt" ? `<div>Toplanan Kiraz: <strong style="color:#ff8fb8;">${game.levelCherries} 🍒</strong></div>` : ""}
+          ${game.mode === "normal" ? `<div>Sonraki: <strong style="color:#4ade80;">${getLevelName(game.level + 1, "normal")}</strong></div>` : ""}
+        `;
+        levelClearOverlay.classList.add("open");
+        sfx.win();
+      }
+
+      function onTimedModeEnd() {
+        game.ended = true;
+        game.paused = true;
+        const rank = getFinalRank();
+        const finalScore = calculateLevelScore();
+        const cherryRewardTable = { 1: 20, 2: 15, 3: 10, 4: 5, 5: 2 };
+        const reward = cherryRewardTable[rank] ?? 2;
+        save.cherries += reward;
+
+        const prevBest = save.bestTimedScore;
+        const isNewRecord = finalScore > prevBest;
+        if (isNewRecord) save.bestTimedScore = finalScore;
+        if (game.levelMeters > save.bestTimedDistance) save.bestTimedDistance = game.levelMeters;
+        persistSave();
+        updateHUD();
+
+        clearTitle.textContent = rank === 1 ? "⏱️ Süre Doldu! — 1. Oldun!" : `⏱️ Süre Doldu! — ${rank}. Sıra`;
+        clearTrophyBox.textContent = `🏆 ${save.trophies} Kupa • +${reward} 🍒 Kiraz`;
+        clearRecordBadge.textContent = isNewRecord ? `🎉 Yeni Rekor! (${finalScore})` : `Mevcut Rekor: ${prevBest}`;
+        clearRecordBadge.className = `record-badge ${isNewRecord ? "new-rec" : ""}`;
+
+        btnNextLevel.textContent = "↻ Tekrar Oyna";
+        btnClearMenu.style.display = "inline-block";
+
+        clearInfo.innerHTML = `
+          <div>Durum: <strong style="color:#fca5a5;">Süre Doldu (60 sn)</strong> • Sıra: <strong style="color:#4ade80;">${rank}/5</strong></div>
+          <div>Gidilen Mesafe: <strong style="color:#38bdf8;">${game.levelMeters} m</strong> (Rekor: ${save.bestTimedDistance} m)</div>
+          <div>Toplam Skor: <strong style="color:#fde047;">${finalScore}</strong></div>
+        `;
+        levelClearOverlay.classList.add("open");
+        sfx.win();
+      }
+
+      // =====================================================================
+      // 9. KLASİK PİKSEL HAVUZ ÇİZİMİ (+ YENİ TEMALAR & İSİM ETİKETİ)
+      // =====================================================================
+      function toScreenY(worldY) {
+        const camY = Number.isFinite(game.cameraY) ? game.cameraY : 0;
+        return Math.round((H - 180) - (worldY - camY));
+      }
+
+      function drawPool() {
+        const tileSz = 64;
+        const camY = Number.isFinite(game.cameraY) ? game.cameraY : 0;
+        const scrollY = Math.floor(camY) % tileSz;
+        const tileSpr = sprites.tiles[save.mapTheme] || sprites.tiles.classic;
+
+        for (let y = -tileSz + scrollY; y < H + tileSz; y += tileSz) {
+          for (let x = POOL_LEFT; x < POOL_RIGHT; x += tileSz) {
+            ctx.drawImage(tileSpr, Math.round(x), Math.round(y), tileSz, tileSz);
+          }
+        }
+
+        // Su parıltısı (temaya göre hafif renk)
+        ctx.fillStyle = save.mapTheme === "sunset"
+          ? "rgba(253, 224, 71, 0.22)"
+          : save.mapTheme === "night"
+            ? "rgba(56, 189, 248, 0.26)"
+            : "rgba(186, 230, 253, 0.22)";
+        const waveShift = Math.floor(game.time * 36 + camY) % 80;
+        for (let wy = -80 + waveShift; wy < H; wy += 80) {
+          ctx.fillRect(POOL_LEFT + 30, wy, 36, 4);
+          ctx.fillRect(POOL_LEFT + 180, wy + 34, 40, 4);
+          ctx.fillRect(POOL_LEFT + 310, wy + 18, 28, 4);
+        }
+
+        game.currents.forEach((cur) => {
+          if (!cur) return;
+          const sy1 = toScreenY(cur.yEnd);
+          const sy2 = toScreenY(cur.yStart);
+          if (sy2 < 0 || sy1 > H) return;
+          const top = Math.max(0, sy1);
+          const bot = Math.min(H, sy2);
+          ctx.fillStyle = "rgba(14, 165, 233, 0.35)";
+          ctx.fillRect(cur.x - 28, top, 56, bot - top);
+          ctx.fillStyle = "rgba(224, 242, 254, 0.72)";
+          ctx.font = "bold 12px Courier New, monospace";
+          ctx.textAlign = "center";
+          const aOff = Math.floor(game.time * 50 - camY) % 44;
+          for (let ay = top + 20 + ((aOff + 44) % 44); ay < bot - 6; ay += 44) {
+            ctx.fillText("▼▼", cur.x, ay);
+          }
+        });
+
+        game.boosters.forEach((bs) => {
+          if (!bs) return;
+          const sy = toScreenY(bs.y);
+          if (sy < -80 || sy > H + 80) return;
+          ctx.drawImage(sprites.booster, Math.round(bs.x - bs.w / 2), Math.round(sy - bs.h / 2), bs.w, bs.h);
+        });
+
+        const buoyStep = 28;
+        const buoyOff = Math.floor(camY) % buoyStep;
+        for (let i = 1; i < 5; i++) {
+          const rx = Math.round(POOL_LEFT + (POOL_WIDTH * i) / 5);
+          ctx.fillStyle = save.mapTheme === "sunset" ? "#9a3412" : "#0369a1";
+          ctx.fillRect(rx - 1, 0, 2, H);
+          for (let by = -buoyStep + buoyOff; by < H + buoyStep; by += buoyStep) {
+            const idx = Math.floor((by - buoyOff + camY) / buoyStep);
+            const cA = save.mapTheme === "sunset" ? "#facc15" : save.mapTheme === "night" ? "#38bdf8" : "#ef4444";
+            ctx.fillStyle = idx % 2 === 0 ? cA : "#ffffff";
+            ctx.fillRect(rx - 2, Math.round(by), 4, 10);
+          }
+        }
+
+        const startSY = toScreenY(0);
+        if (startSY > -30 && startSY < H + 30) {
+          ctx.fillStyle = "#e2e8f0";
+          ctx.fillRect(POOL_LEFT, startSY + 22, POOL_WIDTH, 6);
+        }
+
+        if (game.mode !== "timed") {
+          const finSY = toScreenY(game.finishDist);
+          if (finSY > -40 && finSY < H + 40) {
+            const sq = 18;
+            const cols = Math.ceil(POOL_WIDTH / sq);
+            for (let r = 0; r < 2; r++) {
+              for (let c = 0; c < cols; c++) {
+                const cx = POOL_LEFT + c * sq;
+                const cw = Math.min(sq, POOL_RIGHT - cx);
+                ctx.fillStyle = (r + c) % 2 === 0 ? "#ffffff" : "#0f172a";
+                ctx.fillRect(cx, finSY - r * sq, cw, sq);
+              }
+            }
+          }
+        }
+
+        ctx.fillStyle = save.mapTheme === "night" ? "#1e293b" : "#475569";
+        ctx.fillRect(0, 0, POOL_LEFT, H);
+        ctx.fillRect(POOL_RIGHT, 0, W - POOL_RIGHT, H);
+        ctx.fillStyle = save.mapTheme === "sunset" ? "#fb923c" : save.mapTheme === "night" ? "#38bdf8" : "#94a3b8";
+        ctx.fillRect(POOL_LEFT - 4, 0, 4, H);
+        ctx.fillRect(POOL_RIGHT, 0, 4, H);
+
+        const wallStep = 48;
+        const wallOff = Math.floor(camY) % wallStep;
+        ctx.fillStyle = "#334155";
+        for (let y = -wallStep + wallOff; y < H + wallStep; y += wallStep) {
+          ctx.fillRect(2, Math.round(y), POOL_LEFT - 8, 4);
+          ctx.fillRect(POOL_RIGHT + 6, Math.round(y), W - POOL_RIGHT - 8, 4);
+        }
+      }
+
+      function drawDiscoLightsOverlay() {
+        if (game.mode !== "normal" || game.level !== 4) return;
+        const colors = [
+          "rgba(236, 72, 153, 0.22)",
+          "rgba(56, 189, 248, 0.22)",
+          "rgba(250, 204, 21, 0.20)",
+          "rgba(168, 85, 247, 0.22)"
+        ];
+        const beat = Math.floor(game.time * 3);
+        for (let i = 0; i < 4; i++) {
+          const sx = POOL_LEFT + 70 + ((i * 95 + Math.sin(game.time * 1.8 + i) * 45) % (POOL_WIDTH - 120));
+          const sy = 150 + i * 165 + Math.cos(game.time * 1.5 + i) * 35;
+          ctx.fillStyle = colors[(i + beat) % colors.length];
+          ctx.beginPath();
+          ctx.arc(sx, sy, 58, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawFuryTide() {
+        if (game.mode !== "normal" || game.level < 4 || !game.started) return;
+        const tideSY = toScreenY(game.furyTideY);
+        if (tideSY > H) return;
+        const top = Math.max(0, tideSY);
+        ctx.fillStyle = "rgba(220, 38, 38, 0.34)";
+        ctx.fillRect(POOL_LEFT, top, POOL_WIDTH, H - top);
+        ctx.fillStyle = Math.floor(game.time * 12) % 2 === 0 ? "#fde047" : "#ef4444";
+        ctx.fillRect(POOL_LEFT, top, POOL_WIDTH, 4);
+      }
+
+      function drawObstacles() {
+        game.obstacles.forEach((o) => {
+          if (!o) return;
+          const sy = toScreenY(o.y);
+          if (sy < -60 || sy > H + 60) return;
+          const spr = o.kind === "buoy"
+            ? sprites.buoy
+            : o.kind === "island"
+              ? sprites.island
+              : o.kind === "wall"
+                ? sprites.wallBlock
+                : sprites.movingBlock;
+          if (spr) ctx.drawImage(spr, Math.round(o.x - o.w / 2), Math.round(sy - o.h / 2), o.w, o.h);
+        });
+      }
+
+      function drawEntities() {
+        game.foam.forEach((f) => {
+          if (!f) return;
+          const sy = toScreenY(f.y);
+          if (sy < -32 || sy > H + 32) return;
+          ctx.globalAlpha = Math.max(0.15, f.life * 1.8);
+          ctx.drawImage(sprites.foam, Math.round(f.x - 16), Math.round(sy - 16), 32, 32);
+        });
+        ctx.globalAlpha = 1;
+
+        game.items.forEach((it) => {
+          if (!it || it.collected) return;
+          const sy = toScreenY(it.y) + Math.round(Math.sin(game.time * 4 + it.bob) * 4);
+          if (sy < -40 || sy > H + 40) return;
+          if (it.type === "heart") {
+            ctx.drawImage(sprites.heartFull16, Math.round(it.x - 16), Math.round(sy - 16), 32, 32);
+          } else {
+            const spr = it.type === "cherry"
+              ? sprites.cherry
+              : it.type === "paper"
+                ? sprites.paper
+                : it.type === "bomb"
+                  ? sprites.bomb
+                  : sprites.shield;
+            if (spr) ctx.drawImage(spr, Math.round(it.x - 18), Math.round(sy - 18), 36, 36);
+          }
+        });
+
+        game.bots.forEach((b) => {
+          if (!b) return;
+          const sy = toScreenY(b.y);
+          if (sy < -64 || sy > H + 64) return;
+          const fr = Math.floor(b.anim) % 2;
+          const bspr = sprites.bots[b.id]?.[fr];
+          if (bspr) ctx.drawImage(bspr, Math.round(b.x - 24), Math.round(sy - 24), 48, 48);
+
+          if (b.freezeTimer > 0) {
+            ctx.fillStyle = "rgba(56, 189, 248, 0.5)";
+            ctx.fillRect(Math.round(b.x - 22), Math.round(sy - 24), 44, 48);
+            ctx.strokeStyle = "#e0f2fe";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(Math.round(b.x - 22), Math.round(sy - 24), 44, 48);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "bold 11px Courier New, monospace";
+            ctx.textAlign = "center";
+            ctx.fillText(`❄️${Math.ceil(b.freezeTimer)}s`, Math.round(b.x), sy - 28);
+          }
+        });
+
+        // Oyuncu: İnce Yeşil Kontur (#22c55e, lineWidth: 2) + Üstünde Oyuncu İsmi (veya "SEN")
+        const p = game.player;
+        if (p) {
+          const px = Math.round(p.x);
+          const psy = toScreenY(p.y);
+          const blink = p.invulnTimer > 0 && Math.floor(game.time * 18) % 2 === 0;
+          if (!blink) {
+            const fr = Math.floor(p.anim) % 2;
+            const spr = sprites.costumes[save.selectedCostume]?.[fr] || sprites.costumes["classic_blue"]?.[fr];
+            if (spr) ctx.drawImage(spr, px - 24, psy - 24, 48, 48);
+          }
+
+          ctx.strokeStyle = "#22c55e";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(px - 22, psy - 24, 44, 48);
+
+          if (p.magnetTimer > 0) {
+            ctx.strokeStyle = "rgba(253, 224, 71, 0.65)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(px, psy, 36 + Math.sin(game.time * 10) * 4, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          if (p.freezeTimer > 0) {
+            ctx.fillStyle = "rgba(56, 189, 248, 0.48)";
+            ctx.fillRect(px - 22, psy - 24, 44, 48);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "bold 11px Courier New, monospace";
+            ctx.textAlign = "center";
+            ctx.fillText(`❄️${Math.ceil(p.freezeTimer)}s`, px, psy + 34);
+          }
+
+          if (p.shieldTimer > 0) {
+            ctx.strokeStyle = Math.floor(game.time * 12) % 2 === 0 ? "#38bdf8" : "#ffffff";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(px, psy, 30, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = "#e0f2fe";
+            ctx.font = "bold 10px Courier New, monospace";
+            ctx.textAlign = "center";
+            ctx.fillText(`🛡️${Math.ceil(p.shieldTimer)}s`, px, psy - 44);
+          }
+
+          // Oyuncu üstünde isim etiketi (boşsa "SEN")
+          const displayName = (save.playerName || "").trim() || "SEN";
+          const tagW = Math.max(32, Math.min(98, displayName.length * 7 + 10));
+          ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+          ctx.fillRect(px - Math.floor(tagW / 2), psy - 39, tagW, 13);
+          ctx.strokeStyle = "#22c55e";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(px - Math.floor(tagW / 2), psy - 39, tagW, 13);
+          ctx.fillStyle = "#4ade80";
+          ctx.font = "bold 10px Courier New, monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(displayName, px, psy - 32, tagW - 4);
+        }
+
+        game.thrownBombs.forEach((bm) => {
+          if (!bm) return;
+          const sy = toScreenY(bm.y);
+          ctx.drawImage(sprites.bomb, Math.round(bm.x - 16), Math.round(sy - 16), 32, 32);
+        });
+
+        game.botBombs.forEach((bbm) => {
+          if (!bbm) return;
+          const sy = toScreenY(bbm.y);
+          ctx.drawImage(sprites.botBomb, Math.round(bbm.x - 14), Math.round(sy - 14), 28, 28);
+        });
+
+        game.sharks.forEach((s) => {
+          if (!s) return;
+          const sy = toScreenY(s.y);
+          if (sy < -64 || sy > H + 64) return;
+          if (!s.active) {
+            const flash = Math.floor(game.time * 16) % 2 === 0;
+            ctx.fillStyle = flash ? "rgba(239, 68, 68, 0.48)" : "rgba(239, 68, 68, 0.16)";
+            ctx.fillRect(POOL_LEFT, sy - 3, POOL_WIDTH, 6);
+            const bx = s.fromLeft ? 3 : W - 27;
+            ctx.fillStyle = flash ? "#dc2626" : "#7f1d1d";
+            ctx.fillRect(bx, sy - 14, 24, 28);
+            ctx.fillStyle = "#fff";
+            ctx.font = "bold 16px Courier New, monospace";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(s.fromLeft ? "▶" : "◀", bx + 12, sy);
+          } else {
+            const fr = Math.floor(s.anim) % 2;
+            const sspr = s.fromLeft ? sprites.sharkRight[fr] : sprites.sharkLeft[fr];
+            if (sspr) ctx.drawImage(sspr, Math.round(s.x - 28), Math.round(sy - 28), 56, 56);
+          }
+        });
+
+        game.snipers.forEach((sn) => {
+          if (!sn) return;
+          const sy = toScreenY(sn.y);
+          const tsy = toScreenY(sn.targetY);
+          const snspr = sn.onLeft ? sprites.sniperLeft : sprites.sniperRight;
+          if (snspr) ctx.drawImage(snspr, Math.round(sn.x - 22), Math.round(sy - 22), 44, 44);
+          if (!sn.fired) {
+            const locked = sn.aimTimer <= sn.lockTime;
+            const flash = Math.floor(game.time * 22) % 2 === 0;
+            ctx.strokeStyle = locked ? (flash ? "#ffffff" : "#ef4444") : "rgba(239, 68, 68, 0.8)";
+            ctx.lineWidth = locked ? 3 : 2;
+            ctx.beginPath();
+            ctx.moveTo(sn.onLeft ? sn.x + 18 : sn.x - 18, sy - 2);
+            ctx.lineTo(sn.targetX, tsy);
+            ctx.stroke();
+            ctx.strokeRect(Math.round(sn.targetX - 10), Math.round(tsy - 10), 20, 20);
+          } else {
+            ctx.strokeStyle = "#fde047";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(sn.onLeft ? sn.x + 18 : sn.x - 18, sy - 2);
+            ctx.lineTo(sn.targetX, tsy);
+            ctx.stroke();
+          }
+        });
+
+        game.particles.forEach((pt) => {
+          if (!pt) return;
+          const sy = toScreenY(pt.y);
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(Math.round(pt.x), Math.round(sy), pt.size, pt.size);
+        });
+      }
+
+      function drawTimeFreezeOverlay() {
+        if (game.timeFreezeTimer <= 0) return;
+        ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = "#7dd3fc";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, W - 4, H - 4);
+
+        ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+        ctx.fillRect(W / 2 - 96, 10, 192, 24);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(W / 2 - 96, 10, 192, 24);
+        ctx.fillStyle = "#e0f2fe";
+        ctx.font = "bold 12px Courier New, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`⏱️ ZAMAN DURDU: ${game.timeFreezeTimer.toFixed(1)}s`, W / 2, 22);
+      }
+
+      function drawCornerHUD() {
+        ctx.fillStyle = "rgba(11, 27, 48, 0.86)";
+        ctx.fillRect(8, 8, 130, 38);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(8, 8, 130, 38);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 13px Courier New, monospace";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillText(`Mesafe: ${game.levelMeters} m`, 14, 12);
+
+        ctx.fillStyle = "#fde047";
+        ctx.font = "bold 10px Courier New, monospace";
+        ctx.fillText(`Skor: ${calculateLevelScore()}`, 14, 29);
+
+        // Mini Görev Rozeti (Sol üstte Mesafe kutusunun altında)
+        if (game.quest && game.started) {
+          const q = game.quest;
+          ctx.fillStyle = q.done ? "rgba(22, 101, 52, 0.9)" : "rgba(11, 27, 48, 0.84)";
+          ctx.fillRect(8, 50, 148, 20);
+          ctx.strokeStyle = q.done ? "#4ade80" : "#fde047";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(8, 50, 148, 20);
+          ctx.fillStyle = q.done ? "#bbf7d0" : "#fde047";
+          ctx.font = "bold 9.5px Courier New, monospace";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          const qTxt = q.done ? `✓ ${q.label} (+10🍒)` : `🎯 ${q.label} (${q.progress}/${q.target})`;
+          ctx.fillText(qTxt, 12, 60, 140);
+        }
+
+        if (game.mode !== "timed") {
+          const gx = W - 20;
+          const gy = 10;
+          const gh = 110;
+          ctx.fillStyle = "#0f172a";
+          ctx.fillRect(gx, gy, 10, gh);
+          ctx.strokeStyle = "#60a5fa";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(gx, gy, 10, gh);
+
+          game.bots.forEach((b, idx) => {
+            if (!b || !BOT_CONFIGS[idx]) return;
+            const r = Math.max(0, Math.min(1, b.y / game.finishDist));
+            ctx.fillStyle = BOT_CONFIGS[idx].s;
+            ctx.fillRect(gx + 2, gy + gh - 5 - Math.round(r * (gh - 10)), 6, 3);
+          });
+
+          const p = game.player;
+          const pY = p ? p.y : 0;
+          const pr = Math.max(0, Math.min(1, pY / game.finishDist));
+          ctx.fillStyle = "#22c55e";
+          ctx.fillRect(gx + 1, gy + gh - 6 - Math.round(pr * (gh - 12)), 8, 5);
+        }
+
+        if (game.toastTimer > 0 && game.toastText) {
+          ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+          ctx.fillRect(36, 76, W - 72, 28);
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(36, 76, W - 72, 28);
+          ctx.fillStyle = "#fde047";
+          ctx.font = "bold 11.5px Courier New, monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(game.toastText, W / 2, 90, W - 86);
+        }
+      }
+
+      function render() {
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, W, H);
+        drawPool();
+        drawObstacles();
+        drawEntities();
+        drawFuryTide();
+        drawDiscoLightsOverlay();
+        drawTimeFreezeOverlay();
+        drawCornerHUD();
+      }
+
+      // =====================================================================
+      // 10. REQUESTANIMATIONFRAME + DELTATIME CLAMP (MAX 0.05s)
+      // =====================================================================
+      let lastTime = performance.now();
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) lastTime = performance.now();
+      });
+
+      function loop(now) {
+        const rawDt = (now - lastTime) / 1000;
+        lastTime = now;
+        const dt = Math.max(0, Math.min(0.05, rawDt));
+
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      loadSave();
+      syncSettingsUI();
+      updateNetUI();
+      drawTitleHero();
+      updateHUD();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
